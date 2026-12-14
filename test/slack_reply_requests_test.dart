@@ -156,7 +156,7 @@ void main() {
       expect(writer.postedMessages(inThread, [ok(refused)]), isA<NothingRan>());
       final o = writer.postedMessages(inThread, [ok(refused), ok(posted)]);
       expect(switch (o) {
-        StoppedPartway(:final why, done: null) => why,
+        StoppedPartway(:final why, done: []) => why,
         _ => null,
       }, contains('channel_not_found'));
     });
