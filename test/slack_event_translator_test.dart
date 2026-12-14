@@ -196,6 +196,7 @@ void main() {
     );
     expect(replyTo(m), '$channel/1800000001.000100');
     expect(m.conversationKind, ConversationKind.publicChannel);
+    expect(m.byAPerson, WhetherSaidByAPerson.saidByAPerson);
   });
 
   test('Slack ids are escaped inside the ids this module writes', () {
@@ -366,6 +367,10 @@ void main() {
       (webhook as MessageSaid).node.author.value,
       'slack:workspace/$team/bot/B0HOOK',
     );
+    expect([
+      user.byAPerson,
+      webhook.byAPerson,
+    ], everyElement(WhetherSaidByAPerson.saidByABot));
   });
 
   test('our bot\'s post, and a bot\'s with no recipient named, are not', () {

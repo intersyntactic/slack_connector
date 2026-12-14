@@ -24,7 +24,8 @@ import 'slack_reply_endpoint.dart';
 ///
 /// - A message from a person, or from a bot that isn't ours, such as CI
 ///   posting a deploy, is [MessageSaid], with the [ConversationKind] of the
-///   conversation it was said in and whether it is for our bot. A mention
+///   conversation it was said in, whether it is for our bot, and whether a
+///   person or a bot said it. A mention
 ///   arrives twice, as `app_mention` and as `message`; only the `message`
 ///   is admitted, since `app_mention` names no channel type and so no kind.
 /// - A message from our own bot, the user Slack delivered the event for, is
@@ -123,6 +124,7 @@ final class SlackEventTranslator
               replyEndpoint: place.reply,
               conversationKind: _kindOf(event.channelType),
               forTheAgent: _whetherForTheAgent(event, place, state),
+              byAPerson: _whetherSaidByAPerson(event),
               key: key,
               node: UserSaid(author: author, source: source, text: text),
             );
@@ -167,6 +169,14 @@ final class SlackEventTranslator
         return null;
     }
   }
+
+  /// Slack's own flag: a `bot_id`, or the `bot_message` subtype, is a bot.
+  /// A message with neither names a user, since one with no user and no
+  /// bot id has no sender and is never admitted.
+  static WhetherSaidByAPerson _whetherSaidByAPerson(relay.SlackMessage m) =>
+      m.botId != null || m.subtype == relay.SlackMessageSubtype.botMessage
+      ? WhetherSaidByAPerson.saidByABot
+      : WhetherSaidByAPerson.saidByAPerson;
 
   /// Whether [m], said at [place], is for our bot. Slack delivers every
   /// message in a conversation the bot is in, so outside a DM it is for the
