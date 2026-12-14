@@ -156,12 +156,12 @@ void main() {
   );
 
   test(
-    'an answer it cannot read may have posted, so nothing is known done',
+    'an answer it cannot read may have posted, with no piece done before it',
     () async {
-      // Outcome's wire writes an unknown `done` as no `done` key.
       expect(await posted([UnsuccessfulResponse(status(500))]), {
         'kind': 'stoppedPartway',
-        'why': isA<String>(),
+        'why': contains('may have posted'),
+        'done': <String>[],
       });
     },
   );

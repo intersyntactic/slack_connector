@@ -138,24 +138,25 @@ final class SlackReplyRequests implements WritesPinnedBodyReplyRequests {
   /// the same id. [NothingRan] when Slack says the first posted nothing and
   /// no piece was sent after it, or there was no response at all.
   /// [StoppedPartway] otherwise, with `done` the ids of the messages posted
-  /// before the first that didn't, null when none is.
+  /// before the first that didn't, empty when none is.
   Outcome<List<SourceMessageId>> postedMessages(
     RepliesWithPinnedBodyFields to,
     List<WebResponse> responses,
   ) {
+    if (responses.isEmpty) return const NothingRan('no request was sent');
     final channel = SlackChannelId.parse(
       to.pinned.pinned(slackChannelField) ?? '',
     );
+    // Requests were sent, but with no channel the posted ones can't be named.
     if (channel == null) {
       return const StoppedPartway(
         why: 'the reply endpoint names no Slack channel',
         done: null,
       );
     }
-    if (responses.isEmpty) return const NothingRan('no request was sent');
     final ids = <SourceMessageId>[];
     Outcome<List<SourceMessageId>> stopped(String why) =>
-        StoppedPartway(why: why, done: ids.isEmpty ? null : ids);
+        StoppedPartway(why: why, done: ids);
     for (final (i, response) in responses.indexed) {
       switch (_postedTs(response)) {
         case Ran(output: final ts):
