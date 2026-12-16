@@ -19,7 +19,7 @@ library;
 import 'dart:io';
 
 import 'package:is_relay/is_relay.dart';
-import 'package:is_slack_relay/is_slack_relay.dart';
+import 'package:is_slack_module/is_slack_relay.dart';
 
 Future<void> main() async {
   final env = Platform.environment;

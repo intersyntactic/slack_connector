@@ -8,7 +8,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_module/is_slack_module.dart';
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
-import 'package:is_slack_relay/is_slack_relay.dart' as relay;
+import 'package:is_slack_module/is_slack_relay.dart' as relay;
 import 'package:test/test.dart';
 
 import '../bin/slack_reply_drawing.dart' as program;

@@ -1,7 +1,10 @@
-# is_slack_relay
+# The Slack relay
 
 Slack's part of an [is_relay](https://pub.dev/packages/is_relay) relay: the
-check run on each delivery, and the parse of a delivery's bytes.
+check run on each delivery, and the parse of a delivery's bytes. It lives in
+this package as `lib/is_slack_relay.dart`, `lib/src/slack_delivery*.dart`,
+`slack_event.dart`, `slack_ids.dart`, `slack_interaction.dart`,
+`slack_response_url.dart` and `bin/slack_relay.dart`.
 
 Slack's Event Subscriptions, Slash Commands and Interactivity all post to
 one URL. A
@@ -10,9 +13,7 @@ one URL. A
 logbook as a `slack-event` entry, and only then is Slack answered. The
 logbook is the relay's only way out. A translator downstream reads the entry
 back with `slackRecordedEvent`, the same parse the check ran, and decides
-what it means. This package knows nothing of mirrors, node shapes or kickoff
-records: those belong to the consuming module (`is_slack_module`, for
-intersyntactic).
+what it means: in this package, `SlackEventTranslator`.
 
 ## Running it
 
@@ -23,7 +24,7 @@ than the default 8086, which is taken there):
 ```sh
 SLACK_SIGNING_SECRET=... SLACK_TEAM_IDS=T0123 \
 LOGBOOK_SOCKET=/run/intersyntactic-logbook/logbook.sock PORT=8091 \
-dart run is_slack_relay:slack_relay
+dart run is_slack_module:slack_relay
 ```
 
 Run it behind a TLS proxy. dart:io doesn't time out header reads, so the
@@ -176,10 +177,3 @@ Slack's own error messages:
   not `display_information.name`.** The two are set in different places in
   the manifest and can drift apart; if `@yourbot` isn't matching, check
   `display_name` first.
-
-## Depending on it
-
-```yaml
-dependencies:
-  is_slack_relay: ^0.20.0
-```

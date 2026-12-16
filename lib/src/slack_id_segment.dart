@@ -1,4 +1,4 @@
-import 'package:is_slack_relay/is_slack_relay.dart'
+import '../is_slack_relay.dart'
     show
         SlackBotId,
         SlackChannelId,

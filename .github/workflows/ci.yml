@@ -32,4 +32,3 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart analyze --fatal-infos
       - run: dart test
-      - run: dart pub publish --dry-run

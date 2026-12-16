@@ -12,7 +12,7 @@ import 'package:is_docking_station_api/is_docking_station_api.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show EventKey, RelayedEvent, RelayedEventSource;
 import 'package:is_shapes/is_shapes.dart' show ActorId;
-import 'package:is_slack_relay/is_slack_relay.dart' as relay;
+import '../is_slack_relay.dart' as relay;
 
 import 'slack_actor_id.dart';
 import 'slack_id_segment.dart';
