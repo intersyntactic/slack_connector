@@ -1,6 +1,6 @@
-name: slack_conversation_connector
+name: slack_connector
 description: >
-  The workspace of Slack's conversation connector: is_slack_relay,
+  The workspace of Slack's connector: is_slack_relay,
   is_slack_posting and is_slack_vocabulary, resolved together into one lock.
 publish_to: none
 
