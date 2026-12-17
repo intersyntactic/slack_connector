@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart';
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_node_vocabulary/testing.dart' show fixtureEntryId;
@@ -121,7 +121,7 @@ void main() {
     Outcome<List<PostedMessage>> read(List<WebResponse> responses) =>
         GrantToPostWithPinnedBody.of(
           inThread,
-          asSignIn: SignIn.parse('slack-bot')!,
+          asAccount: Account.parse('slack')!,
           pieces: [for (final _ in responses) PostText.parse('hi')!],
           readingRule: writer.readingRule,
         )!.outcomeOf([for (final r in responses) Ran(r)]);

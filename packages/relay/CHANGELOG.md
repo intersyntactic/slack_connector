@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0
+
+- Requires is_relay ^0.23.0, is_relayed_event_vocabulary ^0.12.0,
+  is_conversation_vocabulary ^0.14.0 and is_slack_vocabulary ^0.2.0, for
+  r4's move from sign-in to account. Each delivery's entry head is format 3.
+  No code here changed.
+
 ## 0.22.1
 
 - Locked to is_web_request_vocabulary 0.12.1 and is_conversation_vocabulary

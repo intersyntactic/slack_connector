@@ -12,7 +12,7 @@ import 'slack_ids.dart' show SlackChannelId, SlackTs;
 import 'slack_id_segment.dart';
 
 /// Where every post to Slack is sent: one site for every workspace, since the
-/// bot's sign-in names the workspace.
+/// account's token names the workspace.
 final slackWebApiOrigin = Origin.parse('https://slack.com')!;
 
 /// The one path every post to Slack is sent to.
