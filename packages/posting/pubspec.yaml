@@ -3,7 +3,7 @@ description: >
   The agent's posts to Slack: each post split and escaped into the text of
   chat.postMessage requests for the flight director to send, and the rule
   its driver reads Slack's answers by.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/intersyntactic/slack_connector
 resolution: workspace
 
@@ -15,14 +15,14 @@ executables:
 
 dependencies:
   checked_json: ^0.7.6
-  is_conversation_vocabulary: ^0.13.1
+  is_conversation_vocabulary: ^0.14.0
   is_node_vocabulary: ^0.1.0
-  is_slack_vocabulary: ^0.1.0
+  is_slack_vocabulary: ^0.2.0
   is_web_address_vocabulary: ^0.4.2
-  is_web_request_vocabulary: ^0.12.1
+  is_web_request_vocabulary: ^0.13.0
 
 dev_dependencies:
   is_outcome_vocabulary: ^0.5.0
-  is_sign_in_vocabulary: ^0.1.4
+  is_account_vocabulary: ^0.2.0
   lints: ^6.1.0
   test: ^1.25.0

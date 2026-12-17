@@ -9,6 +9,6 @@ How the agent's posts reach people in Slack, described and never sent:
 - The program `slack-post-drawing` prints those texts for a post read from
   stdin.
 
-It holds no bot token. It is part of
+It holds no Slack token. It is part of
 [slack_connector](https://github.com/intersyntactic/slack_connector), whose
 README describes the whole connector.
