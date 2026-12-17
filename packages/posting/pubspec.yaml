@@ -4,7 +4,7 @@ description: >
   chat.postMessage requests for the flight director to send, and the rule
   its driver reads Slack's answers by.
 version: 0.1.0
-repository: https://github.com/intersyntactic/slack_conversation_connector
+repository: https://github.com/intersyntactic/slack_connector
 publish_to: none
 resolution: workspace
 

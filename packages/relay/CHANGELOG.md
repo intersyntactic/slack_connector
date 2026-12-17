@@ -2,7 +2,7 @@
 
 ## 0.22.0
 
-The first release from the slack_conversation_connector repo.
+The first release from the slack_connector repo.
 
 - **The relay translates.** `slackRelayServer` runs `SlackEventTranslator` on
   each delivery it records, and the `slack-event` entry holds the

@@ -4,7 +4,7 @@ description: >
   part of an intersyntactic address or id, how a Slack person is named, and
   where a post to a Slack conversation goes.
 version: 0.1.0
-repository: https://github.com/intersyntactic/slack_conversation_connector
+repository: https://github.com/intersyntactic/slack_connector
 publish_to: none
 resolution: workspace
 

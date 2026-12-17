@@ -1,12 +1,13 @@
-# Slack's conversation connector
+# Slack's connector
 
 Slack for intersyntactic. A message in Slack can start or join a conversation
 with an agent, and the agent's posts go back to the thread they belong to. A
 reaction is recorded, but means nothing to the agent yet.
 
-A connector knows one outside service. A conversation connector is one where
-people talk and the agent posts: it plugs into is_relay on the way in and into
-the flight director on the way out, and sends nothing itself.
+A connector knows one outside platform and is named for it alone. In Slack
+people talk and the agent posts, so this connector's relay plugs into is_relay
+on the way in, and its posting half into the flight director on the way out.
+It sends nothing itself.
 
 ## How a message travels
 

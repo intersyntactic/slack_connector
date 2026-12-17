@@ -4,7 +4,7 @@ description: >
   workspace, the parse of its bytes into a SlackEvent, the translator that
   says what each one is, and the slack-relay program that runs them.
 version: 0.22.0
-repository: https://github.com/intersyntactic/slack_conversation_connector
+repository: https://github.com/intersyntactic/slack_connector
 publish_to: none
 resolution: workspace
 
