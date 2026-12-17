@@ -1,45 +1,43 @@
-# is_slack_module
+# Slack's conversation connector
 
 Slack for intersyntactic. A message in Slack can start or join a conversation
 with an agent, a ✅ or ❌ on the agent's message is a verdict, and the agent's
-reply goes back to the thread it came from.
+posts go back to the thread they belong to.
 
-A module, by intersyntactic's own shape: it depends on intersyntactic's
-packages, and nothing in the core depends on it.
+A connector knows one outside service. A conversation connector is one where
+people talk and the agent posts: it plugs into is_relay on the way in and into
+the flight director on the way out, and sends nothing itself.
 
 ## How a message travels
 
 ```
-Slack ──▶ slack-relay ──▶ logbook ──▶ docking station ──▶ trajectory ──▶ airlock ──▶ Slack
-          (this package's (records     (runs this          (the agent      (grants the
-           program: checks every       package's           loop's turn)    reply; this
-           and records)    delivery)   SlackEventTranslator)               package draws it)
+Slack ──▶ slack-relay ──▶ logbook ──▶ docking station ──▶ trajectory ──▶ flight director ──▶ Slack
+          (is_slack_relay: (records    (reads what the                    (grants the post;
+           checks, records every       translator said)                   is_slack_posting
+           and translates) delivery)                                      draws it)
 ```
 
-- `slack-relay` (`bin/slack_relay.dart`) is the public entry point for Slack's
-  deliveries: it checks each one's signature and workspace and records it in
-  the logbook before answering. [doc/relay/README.md](doc/relay/README.md)
-  says how to run it and set up the Slack app.
+## The packages
 
-- `SlackEventTranslator` reads each delivery the relay recorded and says what it is
-  in the docking station's terms: something said (and whether it's for the agent),
-  a verdict on a message the agent showed, or nothing to admit. It decides and sends
-  nothing.
-- `slackReplyEndpoint` says where a reply may go: `chat.postMessage` with the
-  channel and thread pinned and the text in `text`. The airlock builds each
-  request from those fields and nothing else, so no reply can be aimed anywhere else.
-- `SlackReplyRequests`, also run as the `slack-reply-drawing` program, splits a
-  granted reply into the text of each message, escaped so it pings no one, and
-  reads back what each one posted.
+This repo is a pub workspace: the root `pubspec.yaml` lists the members, and
+they resolve together into one `pubspec.lock`, so the relay and posting always
+share one version of the vocabulary.
 
-Credentials live with the airlock's drivers, not here.
+| Package | Folder | Holds |
+|---|---|---|
+| `is_slack_relay` | `packages/relay` | The `slack-relay` program, the public entry point for Slack's deliveries: each one's signature and workspace checked, its bytes parsed, and `SlackEventTranslator` saying what it is. [Its README](packages/relay/README.md) says how to run it and set up the Slack app. |
+| `is_slack_posting` | `packages/posting` | `SlackReplyRequests`, also run as the `slack-reply-drawing` program: a granted post split into the text of each `chat.postMessage`, escaped so it pings no one, and what each one posted read back. |
+| `is_slack_vocabulary` | `packages/vocabulary` | What the other two must agree on: Slack's ids, how one becomes part of an intersyntactic address or id, how a Slack person is named, and where a post goes. The id a reaction's target is named by is the id a post is recorded under, because both come from here. |
 
-## Running the tests
+Credentials live with the flight director's drivers, not here.
+
+## Checking it
 
 ```
 dart pub get
 dart analyze --fatal-infos
-dart test
+(cd packages/relay && dart test)
+(cd packages/posting && dart test)
 ```
 
-Releases are tagged `is_slack_module-v<version>`; the package isn't on pub.dev.
+Each package is tagged `<package>-v<version>`, such as `is_slack_relay-v0.22.0`.
