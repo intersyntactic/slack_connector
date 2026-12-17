@@ -96,33 +96,35 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   /// [PostText.parse] means it.
   static List<String> _split(String text) {
     final pieces = <String>[];
-    var rest = text;
-    while (rest.length > piece) {
-      final cut = _cutIn(rest);
-      pieces.add(rest.substring(0, cut));
-      rest = rest.substring(cut);
-      if (rest.startsWith('\n')) rest = rest.substring(1);
+    // An index into [text], so no piece copies all the text after it.
+    var start = 0;
+    while (text.length - start > piece) {
+      final head = text.substring(start, start + piece);
+      final cut = _cutIn(head);
+      pieces.add(head.substring(0, cut));
+      start += cut;
+      if (text.startsWith('\n', start)) start += 1;
     }
-    pieces.add(rest);
+    pieces.add(text.substring(start));
     return [
       for (final p in pieces)
         if (PostText.parse(p) != null) p,
     ];
   }
 
-  /// Where to end the first piece of [text], which is longer than [piece].
-  static int _cutIn(String text) {
-    final head = text.substring(0, piece);
+  /// Where to end a piece that starts as [head], [piece] code units with
+  /// more text after them.
+  static int _cutIn(String head) {
     var cut = head.lastIndexOf('\n');
     if (cut < piece ~/ 2) cut = head.lastIndexOf(' ');
     if (cut < piece ~/ 2) cut = piece;
     // Not inside an escape such as `&amp;`.
-    final amp = text.lastIndexOf('&', cut - 1);
-    if (amp >= 0 && amp > cut - 5 && !text.substring(amp, cut).contains(';')) {
+    final amp = head.lastIndexOf('&', cut - 1);
+    if (amp >= 0 && amp > cut - 5 && !head.substring(amp, cut).contains(';')) {
       cut = amp;
     }
     // Not between the two halves of a surrogate pair.
-    final before = text.codeUnitAt(cut - 1);
+    final before = head.codeUnitAt(cut - 1);
     if (before >= 0xD800 && before <= 0xDBFF) cut -= 1;
     return cut;
   }
