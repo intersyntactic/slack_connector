@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         PostContent,
@@ -27,7 +29,9 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
 /// written and never pings anyone. A post longer than [piece] is split
 /// into several messages, at a line break where there is one, then a
 /// space, and never inside an escape or a character. The footer ends the
-/// last message, or is a message of its own when it won't fit there.
+/// last message, or is a message of its own when it won't fit there. A
+/// post goes out as at most [maxMessages] messages; past that it is cut
+/// off, and the last message says so.
 final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   const SlackPostRequests();
 
@@ -48,9 +52,12 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   /// A piece that [PostText.parse] calls blank (whitespace or format
   /// characters such as U+200B only) is not sent, so the only other text
   /// lost is text nobody can see.
-  /// At most [maxMessages] messages: past that, the post is cut off at the
-  /// last one, which ends with [cutOffNote] and then the footer, when the
-  /// footer is no longer than half a [piece].
+  ///
+  /// At most [maxMessages] messages. Past that the post is cut off and the
+  /// last message ends with [cutOffNote]. When the text itself was cut, the
+  /// footer follows the note if it is no longer than half a [piece], and is
+  /// dropped otherwise; when only the footer overflowed, the text goes out
+  /// whole and the footer is what is cut.
   @override
   List<PostText> draw(
     PostsWithPinnedBodyFields to,
@@ -72,10 +79,9 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
       }
     }
     if (pieces.length > maxMessages) {
-      pieces
-        ..clear()
-        ..addAll(body.take(maxMessages));
-      final ending = footer != null && footer.length <= piece ~/ 2
+      pieces.removeRange(maxMessages, pieces.length);
+      final textCut = body.length > maxMessages;
+      final ending = textCut && footer != null && footer.length <= piece ~/ 2
           ? '\n\n$cutOffNote\n\n$footer'
           : '\n\n$cutOffNote';
       pieces.last = _endedWith(pieces.last, ending);
@@ -92,13 +98,20 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   /// What ends the last message of a post cut off at [maxMessages].
   static const cutOffNote = '(post cut off)';
 
-  /// [text] shortened, where [_cutIn] would cut it, so that it and
-  /// [ending] fit in a [piece], then [ending].
+  /// [text] shortened so that it and [ending] fit in a [piece], then
+  /// [ending]. It loses as little as it can: it ends at the last line break
+  /// or space within [_nearBreak] of the room, or else at the room itself.
   static String _endedWith(String text, String ending) {
     final room = piece - ending.length;
     if (text.length <= room) return '$text$ending';
-    return '${text.substring(0, _cutIn(text.substring(0, room)))}$ending';
+    final head = text.substring(0, room);
+    final brk = max(head.lastIndexOf('\n'), head.lastIndexOf(' '));
+    final cut = _safe(head, brk >= room - _nearBreak ? brk : room);
+    return '${head.substring(0, cut)}$ending';
   }
+
+  /// How far back from the room [_endedWith] looks for a break.
+  static const _nearBreak = 200;
 
   /// Slack's 429, and its `"ok": false` with one of [_refusals], posted
   /// nothing; an answer with a `ts` posted the message it names; any other
@@ -151,6 +164,13 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
     var cut = head.lastIndexOf('\n');
     if (cut < half) cut = head.lastIndexOf(' ');
     if (cut < half) cut = head.length;
+    return _safe(head, cut);
+  }
+
+  /// [cut], moved back out of an escape such as `&amp;` and from between
+  /// the two halves of a surrogate pair in [head].
+  static int _safe(String head, int start) {
+    var cut = start;
     // Not inside an escape such as `&amp;`.
     final amp = head.lastIndexOf('&', cut - 1);
     if (amp >= 0 && amp > cut - 5 && !head.substring(amp, cut).contains(';')) {
