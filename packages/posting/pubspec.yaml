@@ -5,7 +5,6 @@ description: >
   its driver reads Slack's answers by.
 version: 0.1.0
 repository: https://github.com/intersyntactic/slack_connector
-publish_to: none
 resolution: workspace
 
 environment:
@@ -15,12 +14,12 @@ executables:
   slack-post-drawing: slack_post_drawing
 
 dependencies:
-  checked_json: ^0.7.5
-  is_conversation_vocabulary: ^0.13.0
+  checked_json: ^0.7.6
+  is_conversation_vocabulary: ^0.13.1
   is_node_vocabulary: ^0.1.0
   is_slack_vocabulary: ^0.1.0
   is_web_address_vocabulary: ^0.4.2
-  is_web_request_vocabulary: ^0.12.0
+  is_web_request_vocabulary: ^0.12.1
 
 dev_dependencies:
   is_outcome_vocabulary: ^0.5.0
