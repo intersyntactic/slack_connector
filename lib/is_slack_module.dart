@@ -6,11 +6,11 @@
 ///   how one is drawn as a `chat.postMessage` request for the airlock.
 /// - [SlackActorId]: how a Slack person is named.
 ///
-/// `is_slack_relay`, which verifies and parses inbound Slack deliveries, is
-/// re-exported so a consumer needs only this import.
+/// The relay's library, `is_slack_relay.dart`, which checks and parses Slack's
+/// deliveries, is exported too, so a consumer needs only this import.
 library;
 
-export 'package:is_slack_relay/is_slack_relay.dart';
+export 'is_slack_relay.dart';
 
 export 'src/slack_actor_id.dart';
 export 'src/slack_event_translator.dart';

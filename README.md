@@ -10,11 +10,16 @@ packages, and nothing in the core depends on it.
 ## How a message travels
 
 ```
-Slack ──▶ slack_relay ──▶ logbook ──▶ docking station ──▶ trajectory ──▶ airlock ──▶ Slack
-          (verifies,       (records     (runs this          (the agent      (grants the
-           records the      every        package's           loop's turn)    reply; this
-           raw delivery)    delivery)    SlackEventTranslator)               package draws it)
+Slack ──▶ slack-relay ──▶ logbook ──▶ docking station ──▶ trajectory ──▶ airlock ──▶ Slack
+          (this package's (records     (runs this          (the agent      (grants the
+           program: checks every       package's           loop's turn)    reply; this
+           and records)    delivery)   SlackEventTranslator)               package draws it)
 ```
+
+- `slack-relay` (`bin/slack_relay.dart`) is the public entry point for Slack's
+  deliveries: it checks each one's signature and workspace and records it in
+  the logbook before answering. [doc/relay/README.md](doc/relay/README.md)
+  says how to run it and set up the Slack app.
 
 - `SlackEventTranslator` reads each delivery the relay recorded and says what it is
   in the docking station's terms: something said (and whether it's for the agent),

@@ -15,7 +15,7 @@
 library;
 
 import 'package:is_shapes/is_shapes.dart';
-import 'package:is_slack_relay/is_slack_relay.dart'
+import '../is_slack_relay.dart'
     show SlackBotId, SlackEnterpriseId, SlackUserId, SlackWorkspaceId;
 
 import 'slack_id_segment.dart';

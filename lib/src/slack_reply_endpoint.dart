@@ -6,7 +6,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         SourceMessageId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin, WebPath;
-import 'package:is_slack_relay/is_slack_relay.dart'
+import '../is_slack_relay.dart'
     show SlackChannelId, SlackTs;
 
 import 'slack_id_segment.dart';
