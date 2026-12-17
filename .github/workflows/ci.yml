@@ -32,3 +32,6 @@ jobs:
       - run: dart pub get --enforce-lockfile
       - run: dart analyze --fatal-infos
       - run: dart test
+        working-directory: packages/relay
+      - run: dart test
+        working-directory: packages/posting
