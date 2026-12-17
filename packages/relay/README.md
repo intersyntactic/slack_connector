@@ -1,19 +1,19 @@
 # The Slack relay
 
 Slack's part of an [is_relay](https://pub.dev/packages/is_relay) relay: the
-check run on each delivery, and the parse of a delivery's bytes. It lives in
-this package as `lib/is_slack_relay.dart`, `lib/src/slack_delivery*.dart`,
-`slack_event.dart`, `slack_ids.dart`, `slack_interaction.dart`,
-`slack_response_url.dart` and `bin/slack_relay.dart`.
+check run on each delivery, the parse of a delivery's bytes, and the
+translator that says what each one is.
 
 Slack's Event Subscriptions, Slash Commands and Interactivity all post to
 one URL. A
 `RelayServer` from is_relay takes each delivery and runs
 `SlackDeliveryCheck` on it. Every authentic delivery is recorded in the
 logbook as a `slack-event` entry, and only then is Slack answered. The
-logbook is the relay's only way out. A translator downstream reads the entry
-back with `slackRecordedEvent`, the same parse the check ran, and decides
-what it means: in this package, `SlackEventTranslator`.
+logbook is the relay's only way out. The entry holds the delivery's bytes as
+they came and, ahead of them, what `SlackEventTranslator` says the delivery
+is. The docking station reads only that, never the bytes. The translator
+reads one delivery at a time and remembers nothing, so the relay never reads
+the logbook.
 
 ## Running it
 
@@ -69,7 +69,11 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
   the pure parse of one delivery's bytes. No signature, no content type:
   the shape is sniffed, JSON if it starts with `{`, a form otherwise, which
   is a slash command's fields or an interaction's one `payload` field of
-  JSON. It never throws.
+  JSON. It never throws. A lone surrogate, a noncharacter or a byte that
+  isn't UTF-8 is read as U+FFFD, so a message holding one is still said.
+- `SlackEventTranslator`: a message from anyone but our own bot is said, at
+  its thread's address, for the agent when it is in a DM or mentions the
+  bot. Everything else is nothing to admit.
 - `SlackInteraction` (sealed; `SlackMessageShortcut`, `SlackBlockActions`):
   a message shortcut chosen, or an element in a message's blocks used, such
   as an option picked from a select (`SlackBlockAction`: `SlackOptionChosen`,
@@ -80,14 +84,14 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
   sent `in_channel`. GovSlack's hosts are not taken, so a GovSlack
   workspace's commands and interactions are refused. A global shortcut, `view_submission`, `view_closed` and
   `block_suggestion` are recorded but not covered. The relay never sends:
-  replying, and opening a modal, belong to the consuming module's sender.
+  replying, and opening a modal, belong to whatever sends.
 - `SlackEvent` (sealed; `SlackMessage`, `SlackMessageEdited`,
   `SlackMessageDeleted`, `SlackReactionAdded`,
   `SlackReactionRemoved`, `SlackCommand`): Slack's own record of what
   happened, with typed fields so no consumer reads Slack's maps by key.
   It carries content directly (a message's text, a reaction's emoji, a
   command's argument), since none of it can be fetched back later. It
-  carries no actor: building a Slack actor id is the consuming module's job
+  carries no actor: the translator builds a Slack actor id
   (`SlackActorId`).
 
 ## What Slack supplies
@@ -137,17 +141,13 @@ interaction), read on 2026-12-03.
    `x-slack-retry-num` and `x-slack-retry-reason` are not read: the parse
    reads the shape from the signed bytes, so a retry is recorded exactly
    as the first attempt would have been.
-7. **Redelivery is harmless.** The relay builds no `EventKey`; the
-   consuming module does, from Slack's own ids for what happened, never
-   from the delivery. In is_slack_module 0.6.0 (`slack_event_translator.dart`),
-   within an address that always names the channel:
-   - a message is `message:<ts>`, its own `event.ts`;
-   - a `reaction_added` is `reaction:<item.ts>:<user>:<event_ts>`, the
-     message reacted to, who reacted and when.
-   A retry or a replayed body carries the same ids, so it gets the same key
-   and is decided once, even if its headers or its `at` differ. An
-   `app_mention`'s twin, edits, deletes, `reaction_removed`, slash commands
-   and interactions are admitted as nothing today, so they have no key.
+7. **Redelivery is harmless.** `SlackEventTranslator` keys a message by
+   Slack's own id for it, `message:<ts>`, within an address that always
+   names the channel, never by the delivery. A retry or a replayed body
+   carries the same ids, so it gets the same key and is decided once, even
+   if its headers or when it was received differ. Everything else, reactions
+   and an `app_mention`'s twin included, is nothing to admit, so it has no
+   key.
 8. **Configuration fails closed, by not starting.** Without a signing
    secret, a workspace on the allowlist, or the logbook's socket,
    `bin/slack_relay.dart` exits with status 78 before it listens. There is

@@ -1,8 +1,8 @@
 # Slack's conversation connector
 
 Slack for intersyntactic. A message in Slack can start or join a conversation
-with an agent, a ✅ or ❌ on the agent's message is a verdict, and the agent's
-posts go back to the thread they belong to.
+with an agent, and the agent's posts go back to the thread they belong to. A
+reaction is recorded, but means nothing to the agent yet.
 
 A connector knows one outside service. A conversation connector is one where
 people talk and the agent posts: it plugs into is_relay on the way in and into
@@ -12,9 +12,9 @@ the flight director on the way out, and sends nothing itself.
 
 ```
 Slack ──▶ slack-relay ──▶ logbook ──▶ docking station ──▶ trajectory ──▶ flight director ──▶ Slack
-          (is_slack_relay: (records    (reads what the                    (grants the post;
-           checks, records every       translator said)                   is_slack_posting
-           and translates) delivery)                                      draws it)
+          (is_slack_relay: (keeps      (reads what the                    (grants the post;
+           checks and      each        translator said)                   is_slack_posting
+           translates)     delivery)                                      draws it)
 ```
 
 ## The packages
@@ -26,8 +26,8 @@ share one version of the vocabulary.
 | Package | Folder | Holds |
 |---|---|---|
 | `is_slack_relay` | `packages/relay` | The `slack-relay` program, the public entry point for Slack's deliveries: each one's signature and workspace checked, its bytes parsed, and `SlackEventTranslator` saying what it is. [Its README](packages/relay/README.md) says how to run it and set up the Slack app. |
-| `is_slack_posting` | `packages/posting` | `SlackReplyRequests`, also run as the `slack-reply-drawing` program: a granted post split into the text of each `chat.postMessage`, escaped so it pings no one, and what each one posted read back. |
-| `is_slack_vocabulary` | `packages/vocabulary` | What the other two must agree on: Slack's ids, how one becomes part of an intersyntactic address or id, how a Slack person is named, and where a post goes. The id a reaction's target is named by is the id a post is recorded under, because both come from here. |
+| `is_slack_posting` | `packages/posting` | `SlackPostRequests`, also run as the `slack-post-drawing` program: a granted post split into the text of each `chat.postMessage`, escaped so it pings no one, and the rule that says which of Slack's answers mean it posted. |
+| `is_slack_vocabulary` | `packages/vocabulary` | What the other two must agree on: Slack's ids, how one becomes part of an intersyntactic address or id, how a Slack person is named, and where a post goes. |
 
 Credentials live with the flight director's drivers, not here.
 

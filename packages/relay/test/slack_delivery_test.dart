@@ -186,6 +186,20 @@ void main() {
       expect(command('text=%F0%9F%91%8B')?.text, '👋');
     });
 
+    test('a character no JSON can hold is U+FFFD, not a lost command', () {
+      for (final (encoded, text) in [
+        ('a%EF%B7%90b', 'a�b'), // U+FDD0
+        ('a%ED%A0%80b', 'a���b'), // a lone surrogate's bytes
+        ('a%E2%82', 'a�'),
+      ]) {
+        expect(command('text=$encoded')?.text, text, reason: encoded);
+      }
+    });
+
+    test('two names that are one once replaced are one named twice', () {
+      expect(command('%EF%B7%90=1&%EF%B7%91=2'), isNull);
+    });
+
     test('+ is a space, and %2B a plus', () {
       expect(command('text=a+b%2Bc')?.text, 'a b+c');
     });
@@ -236,7 +250,6 @@ void main() {
       ('a % in a name', utf8.encode('%zz=1&team_id=T1')),
       ('bad percent-encoding', utf8.encode('team_id=T1&text=%zz')),
       ('truncated percent', utf8.encode('team_id=%')),
-      ('percent-decoded bytes not utf-8', utf8.encode('team_id=%E2%82')),
       ('not utf-8', Uint8List.fromList([0xff, 0xfe])),
       ('JSON that does not parse', utf8.encode('{"type":')),
       ('JSON not an object', utf8.encode('[1]')),

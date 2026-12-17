@@ -1,4 +1,5 @@
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
+
 import 'slack_response_url.dart';
 
 /// Slack's record of one delivery, checked by the gate. Each case is named

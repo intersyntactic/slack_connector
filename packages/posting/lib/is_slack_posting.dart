@@ -1,6 +1,6 @@
-/// The agent's posts to Slack: [SlackReplyRequests] splits a granted post into
+/// The agent's posts to Slack: [SlackPostRequests] splits a granted post into
 /// the text of each `chat.postMessage` request, escaped so it pings no one,
-/// and reads back what each one posted.
+/// and gives the rule Slack's answers are read by.
 library;
 
-export 'src/slack_reply_requests.dart';
+export 'src/slack_post_requests.dart';

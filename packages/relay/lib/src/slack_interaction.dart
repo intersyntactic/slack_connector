@@ -6,7 +6,9 @@
 library;
 
 import 'slack_event.dart';
+
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
+
 import 'slack_response_url.dart';
 
 /// One interaction payload a typed case covers.

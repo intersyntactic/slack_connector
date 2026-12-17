@@ -4,9 +4,9 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show RelayedEvent;
+    show EntryRead, MessageSaid, NothingToAdmit, RelayedDelivery, Translated;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_logbook_format/is_logbook_format.dart' show Kind;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:test/test.dart';
@@ -362,18 +362,43 @@ void main() {
       return (status, response);
     }
 
-    test('a mention is recorded as slack-event, and the translator\'s '
-        'parse reads it back', () async {
+    /// The one entry the relay wrote, read back.
+    RelayedDelivery recorded() {
+      final (kind, entry) = _FakeLogbook.parse(logbook.requests.single);
+      expect(kind.name, 'slack-event');
+      return switch (RelayedDelivery.read(ObjectId.of(entry), kind, entry)) {
+        EntryRead(:final value) => value,
+        final other => fail('the entry does not read back: $other'),
+      };
+    }
+
+    test('an app_mention is recorded as slack-event, bytes and all, with '
+        'nothing to admit', () async {
       final body = mention();
       final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
       expect(status, 200);
-      final (kind, entry) = _FakeLogbook.parse(logbook.requests.single);
-      expect(kind.name, 'slack-event');
-      final recorded = RelayedEvent.read(ObjectId.of(entry), kind, entry)!;
-      expect(recorded.bytes, body);
-      final event = slackRecordedEvent(recorded.bytes) as SlackMessage?;
-      expect(event?.text, 'deployed, please test');
-      expect(event?.mention, isTrue);
+      final entry = recorded();
+      expect(entry.event.bytes, body);
+      expect(
+        entry.translation.translations.items.single,
+        isA<NothingToAdmit>(),
+      );
+    });
+
+    test('a message is recorded with what it says, a character no JSON can '
+        'hold replaced there and kept in the bytes', () async {
+      final body = utf8.encode(
+        '{"type":"event_callback","team_id":"$team",'
+        '"authorizations":[{"user_id":"U0BOT"}],'
+        '"event":{"type":"message","channel":"C1","channel_type":"channel",'
+        r'"user":"U1","ts":"1700000000.000100","text":"a\ud800b"}}',
+      );
+      final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
+      expect(status, 200);
+      final entry = recorded();
+      expect(entry.event.bytes, body);
+      final said = entry.translation.translations.items.single as Translated;
+      expect((said.event as MessageSaid).node.text.text, 'a�b');
     });
 
     test('url_verification answers its challenge once recorded', () async {
