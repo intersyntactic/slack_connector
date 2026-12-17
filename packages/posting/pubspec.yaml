@@ -3,7 +3,7 @@ description: >
   The agent's posts to Slack: each post split and escaped into the text of
   chat.postMessage requests for the flight director to send, and the rule
   its driver reads Slack's answers by.
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/intersyntactic/slack_connector
 resolution: workspace
 

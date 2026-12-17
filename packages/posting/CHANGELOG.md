@@ -2,6 +2,16 @@
 
 Each version is tagged `is_slack_posting-vX.Y.Z`, annotated, on main.
 
+## 0.2.1
+
+- **A post goes out as at most `SlackPostRequests.maxMessages` (10)
+  messages.** Past that it is cut off: the tenth message ends with
+  `(post cut off)`, then the footer when the footer is no longer than
+  half a message. Each message is a `chat.postMessage` the flight director
+  grants on its own, so a runaway post drew one per 4,000 characters, and
+  a refusal partway through left dozens sent. Teams' posting caps at 10
+  too.
+
 ## 0.2.0
 
 - Requires is_conversation_vocabulary ^0.14.0, is_web_request_vocabulary
