@@ -4,13 +4,11 @@
 /// - [SlackIdSegment]: a Slack id escaped into one segment of an
 ///   intersyntactic address or id.
 /// - [SlackActorId]: how a Slack person is named.
-/// - [slackReplyEndpoint] and [slackSourceMessageId]: where a post to a Slack
-///   conversation goes, and the id a message there has. The relay names a
-///   reaction's target with the id posting records for the message, so both
-///   take it from here.
+/// - [slackPostEndpoint] and [slackSourceMessageId]: where a post to a Slack
+///   conversation goes, and the id a message there has.
 library;
 
 export 'src/slack_actor_id.dart';
 export 'src/slack_id_segment.dart';
 export 'src/slack_ids.dart';
-export 'src/slack_reply_endpoint.dart';
+export 'src/slack_post_endpoint.dart';

@@ -21,7 +21,9 @@ import 'dart:typed_data';
 import 'package:checked_json/checked_json.dart';
 
 import 'slack_event.dart';
+
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
+
 import 'slack_interaction.dart';
 import 'slack_response_url.dart';
 
@@ -67,18 +69,17 @@ final class SlackMalformed extends SlackDelivery {
 }
 
 /// Reads [bytes] as Slack sent them. Never throws.
+///
+/// A lone surrogate, a noncharacter or a byte that isn't UTF-8 is read as
+/// U+FFFD, in a key or a value: no JSON the logbook holds can carry one, and
+/// refusing the delivery would lose what a person said.
 SlackDelivery readSlackDelivery(Uint8List bytes) {
-  final String text;
-  try {
-    text = utf8.decode(bytes);
-  } on FormatException {
-    return const SlackMalformed('body is not utf-8');
-  }
+  final text = utf8.decode(bytes, allowMalformed: true);
   final JsonObject payload;
   if (text.trimLeft().startsWith('{')) {
     // The decoder's refusals repeat nothing the sender wrote.
     try {
-      payload = JsonObject.decode(text);
+      payload = JsonObject.decodeReplacingNonInterchangeCharacters(text);
     } on FormatException catch (e) {
       return SlackMalformed('json body: ${e.message}');
     }
@@ -86,7 +87,7 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
     final fields = _formFields(bytes);
     if (fields == null) {
       return const SlackMalformed(
-        'form body is not form-encoded utf-8, or names a field twice',
+        'form body is not form-encoded, or names a field twice',
       );
     }
     switch (fields) {
@@ -94,7 +95,7 @@ SlackDelivery readSlackDelivery(Uint8List bytes) {
       // slash command's form never has a `payload`.
       case {'payload': final String json} when !fields.containsKey('command'):
         try {
-          payload = JsonObject.decode(json);
+          payload = JsonObject.decodeReplacingNonInterchangeCharacters(json);
         } on FormatException catch (e) {
           return SlackMalformed('interaction payload: ${e.message}');
         }
@@ -116,7 +117,7 @@ SlackDelivery _typed(JsonObject payload) {
   final type = _PayloadType.of(payload);
   // No team_id on the handshake: the app may not be installed anywhere yet.
   if (type == _PayloadType.urlVerification) {
-    return switch (_presentText(payload, 'challenge')) {
+    return switch (_presentText(payload.valueOrNull('challenge'))) {
       final challenge? => SlackHandshake(challenge),
       null => const SlackMalformed('url_verification missing challenge'),
     };
@@ -124,9 +125,9 @@ SlackDelivery _typed(JsonObject payload) {
   final team = _teamIdOf(payload);
   if (team == null) return const SlackMalformed('no team_id in payload');
   final enterprise =
-      _parsed(payload, 'enterprise_id', SlackEnterpriseId.parse) ??
+      _parsed(payload.valueOrNull('enterprise_id'), SlackEnterpriseId.parse) ??
       switch (payload.objectOrNull('enterprise')) {
-        final e? => _parsed(e, 'id', SlackEnterpriseId.parse),
+        final e? => _parsed(e.valueOrNull('id'), SlackEnterpriseId.parse),
         null => null,
       };
 
@@ -226,7 +227,8 @@ Map<String, String>? _formFields(Uint8List body) {
   return fields;
 }
 
-/// One form component, decoded; null for a bad `%` or bytes not UTF-8.
+/// One form component, decoded, with U+FFFD for what [readSlackDelivery]
+/// replaces; null for a bad `%`.
 String? _formDecode(Uint8List encoded) {
   final out = BytesBuilder(copy: false);
   for (var i = 0; i < encoded.length; i++) {
@@ -244,11 +246,9 @@ String? _formDecode(Uint8List encoded) {
       out.addByte(b);
     }
   }
-  try {
-    return utf8.decode(out.takeBytes());
-  } on FormatException {
-    return null;
-  }
+  return replaceNonInterchangeCharacters(
+    utf8.decode(out.takeBytes(), allowMalformed: true),
+  );
 }
 
 int? _hexDigit(int c) => switch (c) {
@@ -258,38 +258,38 @@ int? _hexDigit(int c) => switch (c) {
   _ => null,
 };
 
-/// [json]'s [key] as text; null when it is absent, JSON null or empty.
-/// Throws [JsonFieldException] when it is present but not a string.
-String? _presentText(JsonObject json, String key) =>
-    switch (json.stringOrNull(key)) {
-      final value? when value.isNotEmpty => value,
+/// [field] as text; null when it is absent (as JSON null is, read with
+/// valueOrNull) or empty. Throws [JsonFieldException] when it is present but
+/// not a string.
+String? _presentText(JsonValue? field) => switch (field?.asString()) {
+  null || '' => null,
+  final text => text,
+};
+
+/// [field] read by [parse]; null when it is absent, JSON null or empty.
+/// Throws [JsonFieldException] when it is present but not a string, or
+/// [parse] refuses it.
+T? _parsed<T extends Object>(JsonValue? field, T? Function(String) parse) =>
+    switch ((field, _presentText(field))) {
+      (final at?, final text?) =>
+        parse(text) ??
+            (throw JsonFieldException.at(at.path, const WantedPhrase('valid'))),
       _ => null,
     };
-
-/// [json]'s [key] read by [parse]; null when it is absent, JSON null or
-/// empty. Throws [JsonFieldException] when it is present but not a string,
-/// or [parse] refuses it.
-T? _parsed<T extends Object>(
-  JsonObject json,
-  String key,
-  T? Function(String) parse,
-) => switch (_presentText(json, key)) {
-  null => null,
-  final value =>
-    parse(value) ??
-        (throw JsonFieldException.at(json.path.named(key), 'valid')),
-};
 
 /// `team_id`, else `team.id`, else, for an interaction from an org-wide
 /// install, whose `team` is null, `user.team_id`.
 SlackWorkspaceId? _teamIdOf(JsonObject payload) =>
-    _parsed(payload, 'team_id', SlackWorkspaceId.parse) ??
+    _parsed(payload.valueOrNull('team_id'), SlackWorkspaceId.parse) ??
     switch (payload.objectOrNull('team')) {
-      final team? => _parsed(team, 'id', SlackWorkspaceId.parse),
+      final team? => _parsed(team.valueOrNull('id'), SlackWorkspaceId.parse),
       null => null,
     } ??
     switch (payload.objectOrNull('user')) {
-      final user? => _parsed(user, 'team_id', SlackWorkspaceId.parse),
+      final user? => _parsed(
+        user.valueOrNull('team_id'),
+        SlackWorkspaceId.parse,
+      ),
       null => null,
     };
 
@@ -297,7 +297,10 @@ SlackWorkspaceId? _teamIdOf(JsonObject payload) =>
 /// delivery; the full list is fetched from `apps.event.authorizations.list`.
 SlackUserId? _deliveredForUserOf(JsonObject payload) =>
     switch (payload.objectsOrNull('authorizations')) {
-      [final first, ...] => _parsed(first, 'user_id', SlackUserId.parse),
+      [final first, ...] => _parsed(
+        first.valueOrNull('user_id'),
+        SlackUserId.parse,
+      ),
       _ => null,
     };
 
@@ -338,7 +341,7 @@ SlackDelivery _event(
     case SlackEventType.appMention || SlackEventType.message:
       break;
   }
-  final channel = _parsed(event, 'channel', SlackChannelId.parse);
+  final channel = _parsed(event.valueOrNull('channel'), SlackChannelId.parse);
   if (channel == null) return const SlackMalformed('event missing channel');
   final wireSubtype = event.stringOrNull('subtype');
   switch (_MessageChange.parse(wireSubtype)) {
@@ -349,8 +352,8 @@ SlackDelivery _event(
     case null:
       break;
   }
-  final ts = _parsed(event, 'ts', SlackTs.parse);
-  final threadTs = _parsed(event, 'thread_ts', SlackTs.parse);
+  final ts = _parsed(event.valueOrNull('ts'), SlackTs.parse);
+  final threadTs = _parsed(event.valueOrNull('thread_ts'), SlackTs.parse);
   // The conversation anchor: thread_ts when the event is already in a
   // thread, the message's own ts when it is top-level and will seed one.
   final anchor = threadTs ?? ts;
@@ -365,8 +368,8 @@ SlackDelivery _event(
       enterprise: enterprise,
       deliveredForUser: deliveredForUser,
       mention: type == SlackEventType.appMention,
-      user: _parsed(event, 'user', SlackUserId.parse),
-      botId: _parsed(event, 'bot_id', SlackBotId.parse),
+      user: _parsed(event.valueOrNull('user'), SlackUserId.parse),
+      botId: _parsed(event.valueOrNull('bot_id'), SlackBotId.parse),
       channelType: _channelTypeOf(event),
       text: event.stringOrNull('text'),
       eventTs: ts,
@@ -400,15 +403,15 @@ SlackDelivery _edited(
   if (message == null) {
     return const SlackMalformed('message_changed has no message object');
   }
-  final messageTs = _parsed(message, 'ts', SlackTs.parse);
+  final messageTs = _parsed(message.valueOrNull('ts'), SlackTs.parse);
   final edited = message.objectOrNull('edited') ?? JsonObject.empty;
   final editTs =
-      _parsed(edited, 'ts', SlackTs.parse) ??
-      _parsed(event, 'ts', SlackTs.parse);
+      _parsed(edited.valueOrNull('ts'), SlackTs.parse) ??
+      _parsed(event.valueOrNull('ts'), SlackTs.parse);
   if (messageTs == null || editTs == null) {
     return const SlackMalformed('message_changed missing message.ts or ts');
   }
-  final threadTs = _parsed(message, 'thread_ts', SlackTs.parse);
+  final threadTs = _parsed(message.valueOrNull('thread_ts'), SlackTs.parse);
   return SlackDeliveredEvent(
     SlackMessageEdited(
       workspace: team,
@@ -419,9 +422,9 @@ SlackDelivery _edited(
       rawThreadTs: threadTs,
       messageTs: messageTs,
       editTs: editTs,
-      author: _parsed(message, 'user', SlackUserId.parse),
-      botId: _parsed(message, 'bot_id', SlackBotId.parse),
-      editedBy: _parsed(edited, 'user', SlackUserId.parse),
+      author: _parsed(message.valueOrNull('user'), SlackUserId.parse),
+      botId: _parsed(message.valueOrNull('bot_id'), SlackBotId.parse),
+      editedBy: _parsed(edited.valueOrNull('user'), SlackUserId.parse),
       channelType: _channelTypeOf(event),
       text: message.stringOrNull('text'),
       previousText: event
@@ -441,8 +444,8 @@ SlackDelivery _deleted(
   SlackEnterpriseId? enterprise,
   SlackUserId? deliveredForUser,
 ) {
-  final deletedTs = _parsed(event, 'deleted_ts', SlackTs.parse);
-  final deletionTs = _parsed(event, 'ts', SlackTs.parse);
+  final deletedTs = _parsed(event.valueOrNull('deleted_ts'), SlackTs.parse);
+  final deletionTs = _parsed(event.valueOrNull('ts'), SlackTs.parse);
   if (deletedTs == null || deletionTs == null) {
     return const SlackMalformed('message_deleted missing deleted_ts or ts');
   }
@@ -457,11 +460,12 @@ SlackDelivery _deleted(
       deletionTs: deletionTs,
       threadTs: switch (previous) {
         null => null,
-        final p => _parsed(p, 'thread_ts', SlackTs.parse) ?? deletedTs,
+        final p =>
+          _parsed(p.valueOrNull('thread_ts'), SlackTs.parse) ?? deletedTs,
       },
       previousAuthor: switch (previous) {
         null => null,
-        final p => _parsed(p, 'user', SlackUserId.parse),
+        final p => _parsed(p.valueOrNull('user'), SlackUserId.parse),
       },
       previousText: previous?.stringOrNull('text'),
       channelType: _channelTypeOf(event),
@@ -492,19 +496,22 @@ SlackDelivery _reaction(
   if (itemType != _messageItemType) {
     return SlackNotCovered(team, 'reaction on non-message item "$itemType"');
   }
-  final channel = _parsed(item, 'channel', SlackChannelId.parse);
+  final channel = _parsed(item.valueOrNull('channel'), SlackChannelId.parse);
   if (channel == null) {
     return const SlackMalformed('reaction item missing channel or ts');
   }
-  final user = _parsed(event, 'user', SlackUserId.parse);
-  final reaction = _parsed(event, 'reaction', SlackReactionName.parse);
-  final eventTs = _parsed(event, 'event_ts', SlackTs.parse);
+  final user = _parsed(event.valueOrNull('user'), SlackUserId.parse);
+  final reaction = _parsed(
+    event.valueOrNull('reaction'),
+    SlackReactionName.parse,
+  );
+  final eventTs = _parsed(event.valueOrNull('event_ts'), SlackTs.parse);
   if (user == null || reaction == null || eventTs == null) {
     return const SlackMalformed(
       'reaction event missing user, reaction or event_ts',
     );
   }
-  final targetTs = _parsed(item, 'ts', SlackTs.parse);
+  final targetTs = _parsed(item.valueOrNull('ts'), SlackTs.parse);
   if (targetTs == null) {
     return const SlackMalformed('reaction item missing channel or ts');
   }
@@ -540,9 +547,15 @@ SlackDelivery _command(
   SlackWorkspaceId team,
   SlackEnterpriseId? enterprise,
 ) {
-  final command = _parsed(payload, 'command', SlackCommandName.parse);
-  final channel = _parsed(payload, 'channel_id', SlackChannelId.parse);
-  final user = _parsed(payload, 'user_id', SlackUserId.parse);
+  final command = _parsed(
+    payload.valueOrNull('command'),
+    SlackCommandName.parse,
+  );
+  final channel = _parsed(
+    payload.valueOrNull('channel_id'),
+    SlackChannelId.parse,
+  );
+  final user = _parsed(payload.valueOrNull('user_id'), SlackUserId.parse);
   if (command == null || channel == null || user == null) {
     return const SlackMalformed(
       'command missing command, channel_id or user_id',
@@ -560,9 +573,12 @@ SlackDelivery _command(
       user: user,
       command: command,
       // Present only when Slack passes it; absent for a top-level command.
-      threadTs: _parsed(payload, 'thread_ts', SlackTs.parse),
+      threadTs: _parsed(payload.valueOrNull('thread_ts'), SlackTs.parse),
       text: payload.stringOrNull('text') ?? '',
-      triggerId: _parsed(payload, 'trigger_id', SlackTriggerId.parse),
+      triggerId: _parsed(
+        payload.valueOrNull('trigger_id'),
+        SlackTriggerId.parse,
+      ),
       responseUrl: responseUrl.url,
     ),
   );
@@ -573,7 +589,7 @@ SlackDelivery _command(
 /// is a URL that is not Slack's. Throws [JsonFieldException] when it is present
 /// but not a string.
 ({SlackResponseUrl? url})? _optionalResponseUrl(JsonObject payload) {
-  final wire = _presentText(payload, 'response_url');
+  final wire = _presentText(payload.valueOrNull('response_url'));
   if (wire == null) return (url: null);
   final url = SlackResponseUrl.parse(wire);
   return url == null ? null : (url: url);
@@ -582,7 +598,7 @@ SlackDelivery _command(
 /// `user.id`: an interaction's user is an object, not a string.
 SlackUserId? _interactionUserOf(JsonObject payload) =>
     switch (payload.objectOrNull('user')) {
-      final user? => _parsed(user, 'id', SlackUserId.parse),
+      final user? => _parsed(user.valueOrNull('id'), SlackUserId.parse),
       null => null,
     };
 
@@ -594,16 +610,21 @@ SlackDelivery _shortcut(
   SlackEnterpriseId? enterprise,
 ) {
   final user = _interactionUserOf(payload);
-  final callbackId = _parsed(payload, 'callback_id', SlackCallbackId.parse);
-  final responseUrl = _presentText(payload, 'response_url');
+  final callbackId = _parsed(
+    payload.valueOrNull('callback_id'),
+    SlackCallbackId.parse,
+  );
+  final responseUrl = _presentText(payload.valueOrNull('response_url'));
   final channelObject = payload.objectOrNull('channel');
   final channel = channelObject == null
       ? null
-      : _parsed(channelObject, 'id', SlackChannelId.parse);
+      : _parsed(channelObject.valueOrNull('id'), SlackChannelId.parse);
   final message = payload.objectOrNull('message');
   final messageTs =
-      (message == null ? null : _parsed(message, 'ts', SlackTs.parse)) ??
-      _parsed(payload, 'message_ts', SlackTs.parse);
+      (message == null
+          ? null
+          : _parsed(message.valueOrNull('ts'), SlackTs.parse)) ??
+      _parsed(payload.valueOrNull('message_ts'), SlackTs.parse);
   if (user == null ||
       callbackId == null ||
       responseUrl == null ||
@@ -620,7 +641,7 @@ SlackDelivery _shortcut(
   }
   final threadTs = message == null
       ? null
-      : _parsed(message, 'thread_ts', SlackTs.parse);
+      : _parsed(message.valueOrNull('thread_ts'), SlackTs.parse);
   return SlackDeliveredInteraction(
     SlackMessageShortcut(
       workspace: team,
@@ -633,7 +654,7 @@ SlackDelivery _shortcut(
       rawThreadTs: threadTs,
       messageAuthor: message == null
           ? null
-          : _parsed(message, 'user', SlackUserId.parse),
+          : _parsed(message.valueOrNull('user'), SlackUserId.parse),
       messageText: message?.stringOrNull('text'),
       responseUrl: parsedResponseUrl,
     ),
@@ -680,13 +701,19 @@ SlackDelivery _blockActions(
       channel:
           (channelObject == null
               ? null
-              : _parsed(channelObject, 'id', SlackChannelId.parse)) ??
-          _parsed(container, 'channel_id', SlackChannelId.parse),
-      containerMessageTs: _parsed(container, 'message_ts', SlackTs.parse),
+              : _parsed(
+                  channelObject.valueOrNull('id'),
+                  SlackChannelId.parse,
+                )) ??
+          _parsed(container.valueOrNull('channel_id'), SlackChannelId.parse),
+      containerMessageTs: _parsed(
+        container.valueOrNull('message_ts'),
+        SlackTs.parse,
+      ),
       isEphemeral: container.booleanOrNull('is_ephemeral') ?? false,
       threadTs: message == null
           ? null
-          : _parsed(message, 'thread_ts', SlackTs.parse),
+          : _parsed(message.valueOrNull('thread_ts'), SlackTs.parse),
       responseUrl: responseUrl.url,
     ),
   );
@@ -712,13 +739,13 @@ final class _ActionUnreadable extends _BlockActionRead {
 
 /// Throws [JsonFieldException] for a field that is present but not valid.
 _BlockActionRead _blockAction(JsonObject wire) {
-  final actionId = _parsed(wire, 'action_id', SlackActionId.parse);
-  final blockId = _parsed(wire, 'block_id', SlackBlockId.parse);
-  final type = _parsed(wire, 'type', SlackBlockElementType.parse);
+  final actionId = _parsed(wire.valueOrNull('action_id'), SlackActionId.parse);
+  final blockId = _parsed(wire.valueOrNull('block_id'), SlackBlockId.parse);
+  final type = _parsed(wire.valueOrNull('type'), SlackBlockElementType.parse);
   if (actionId == null || blockId == null || type == null) {
     return const _ActionUnreadable('missing action_id, block_id or type');
   }
-  final actionTs = _parsed(wire, 'action_ts', SlackTs.parse);
+  final actionTs = _parsed(wire.valueOrNull('action_ts'), SlackTs.parse);
   final action = _blockActionOf(wire, actionId, blockId, type, actionTs);
   return action == null
       ? const _ActionUnreadable('selected_option has no string value')

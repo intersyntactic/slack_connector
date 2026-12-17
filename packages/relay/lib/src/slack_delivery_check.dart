@@ -17,6 +17,8 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 import 'package:is_relay/is_relay.dart';
 
 import 'slack_delivery.dart';
+import 'slack_event_translator.dart';
+
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
 /// The source Slack deliveries are recorded as: kind `slack-event`.
@@ -41,7 +43,8 @@ final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
       ]),
     });
 
-/// The Slack relay: [check] on [slackRelayPath], within [slackRelayBudget],
+/// The Slack relay: [check] on [slackRelayPath], [SlackEventTranslator]
+/// translating what it records, within [slackRelayBudget],
 /// with [slackRefusalHeaders], and writes bounded at 600 a minute with a
 /// burst of 100 (a busy workspace's events, with room after a quiet spell).
 /// The bin, the README and the tests all build it here, so none of them can
@@ -53,6 +56,7 @@ RelayServer<SlackSignedHeaders> slackRelayServer({
   void Function(String line) log = writeLineToStderr,
 }) => RelayServer(
   check: check,
+  translator: const SlackEventTranslator(),
   logbook: logbook,
   path: slackRelayPath,
   budget: slackRelayBudget,

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.22.0
+
+The first release from the slack_conversation_connector repo.
+
+- **The relay translates.** `slackRelayServer` runs `SlackEventTranslator` on
+  each delivery it records, and the `slack-event` entry holds the
+  translation ahead of the delivery's bytes (is_relay 0.22.0).
+- **`SlackEventTranslator` remembers nothing.** It implements
+  is_relayed_event_vocabulary 0.11's `TranslatesRelayedEvents`, and
+  `SlackEventTranslatorState` is gone. A message in a thread the bot has
+  posted in is `notForTheAgent` unless it mentions the bot: whether it
+  continues an open trajectory is the docking station's to decide.
+- **Removed:** `SlackVerdictReaction`. A reaction is nothing to admit, since
+  whose message it is on can't be told from its own delivery.
+- **Changed:** a lone surrogate, a noncharacter or a byte that isn't UTF-8 is
+  read as U+FFFD, in JSON, an interaction's payload and a form field. Such a
+  delivery was refused 400 and lost.
+- **Fixed:** a message full of unclosed `<@BOT|` took time growing with the
+  square of its length to search for a mention.
+- **Dependencies:** checked_json ^0.7.5, is_relay ^0.22.0,
+  is_relayed_event_vocabulary ^0.11.0, is_conversation_vocabulary ^0.13.0,
+  and is_node_vocabulary ^0.1.0 in place of is_shapes. is_annotation_shapes
+  and is_docking_station_api are gone.
+
 ## 0.21.0
 
 - **Dependencies:** is_relay ^0.21.0 and is_relayed_event_vocabulary

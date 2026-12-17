@@ -14,7 +14,8 @@
 /// Every Slack-authored `ActorId` the module produces goes through here.
 library;
 
-import 'package:is_shapes/is_shapes.dart';
+import 'package:is_node_vocabulary/is_node_vocabulary.dart';
+
 import 'slack_ids.dart'
     show SlackBotId, SlackEnterpriseId, SlackUserId, SlackWorkspaceId;
 
