@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.1
+
+- Locked to is_web_request_vocabulary 0.12.1 and is_conversation_vocabulary
+  0.13.1, the versions the rest of r4 builds with. 0.12.1 refuses JSON
+  nested too deep or with too many keys before decoding it; 0.13.1 refuses
+  post text and pinned fields that JSON can't carry. No code here changed.
+
 ## 0.22.0
 
 The first release from the slack_connector repo.
