@@ -11,8 +11,9 @@
 /// is_conversation_vocabulary's encodePostEndpoint writes it, and must be
 /// one of Slack's. No footer is added.
 ///
-/// Exit: 0 printed; 64 usage; 65 stdin not usable. On a nonzero exit
-/// nothing is printed on stdout.
+/// Exit: 0 printed; 64 usage; 65 stdin not usable, or a post that would
+/// take more than [SlackPostRequests.maxMessages] messages. On a nonzero
+/// exit nothing is printed on stdout.
 library;
 
 import 'dart:convert';
@@ -104,6 +105,13 @@ Future<int> run(
     return 65;
   }
   final pieces = writer.draw(to, trajectory, PostContent(text: text));
+  if (pieces.isEmpty) {
+    err.writeln(
+      'slack-post-drawing: the post would take more than '
+      '${SlackPostRequests.maxMessages} messages',
+    );
+    return 65;
+  }
   out.write(jsonEncode([for (final p in pieces) encodePostText(p)]));
   return 0;
 }
