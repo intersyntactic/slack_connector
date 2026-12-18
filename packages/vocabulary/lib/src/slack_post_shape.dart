@@ -43,17 +43,19 @@ const slackMaxTextLength = 4000;
 /// off or on. An agency signs the ones it allows, one for each set of pins;
 /// the flight director picks the one whose pins are the conversation's.
 enum SlackPostShape {
-  /// A reply in a thread; links unfurl into no preview.
+  /// A reply in a thread, with `unfurl_links` and `unfurl_media` false.
   thread(inThread: true, linkPreviews: false),
 
-  /// A reply in a thread; Slack unfurls links as it would by default.
+  /// A reply in a thread, with `unfurl_links` and `unfurl_media` true:
+  /// Slack fetches the post's links and media to show previews.
   threadWithLinkPreviews(inThread: true, linkPreviews: true),
 
-  /// A top-level message in a DM; links unfurl into no preview.
+  /// A top-level message in a DM, with `unfurl_links` and `unfurl_media`
+  /// false.
   directMessage(inThread: false, linkPreviews: false),
 
-  /// A top-level message in a DM; Slack unfurls links as it would by
-  /// default.
+  /// A top-level message in a DM, with `unfurl_links` and `unfurl_media`
+  /// true: Slack fetches the post's links and media to show previews.
   directMessageWithLinkPreviews(inThread: false, linkPreviews: true);
 
   const SlackPostShape({required this.inThread, required this.linkPreviews});

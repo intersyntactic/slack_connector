@@ -41,12 +41,13 @@ AnswerToPostGrant drawSlackPost({
 
   final slackShape = SlackPostShape.of(shape);
   final channel = to.pinned(slackChannelPin);
-  final thread = to.pinned(slackThreadPin);
   if (slackShape == null ||
-      channel == null ||
-      slackShape.inThread != (thread != null)) {
+      to.platform != shape.platform ||
+      !shape.admitsPins(to.pinMap) ||
+      channel == null) {
     return refused(WhyNotDrawn.unknownShape);
   }
+  final thread = to.pinned(slackThreadPin);
   final pieces = [
     ..._split(_escaped(content.text.value)),
     if (content.footer case final footer?) ..._split(_escaped(footer.value)),

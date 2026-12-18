@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:checked_json/checked_json.dart' show JsonValue;
+import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
@@ -41,7 +41,7 @@ void main() {
 
   /// The bodies drawn for [text], after the flight director's check has
   /// granted them.
-  List<Map<String, Object?>> granted(
+  List<JsonObject> granted(
     String text, {
     String? footer,
     SlackPostShape shape = SlackPostShape.thread,
@@ -58,11 +58,11 @@ void main() {
       drawn: drawn,
     );
     expect(grant, isNotNull, reason: 'the flight director refused it');
-    return [for (final b in drawn.bodies) b.asUncheckedMap()];
+    return drawn.bodies;
   }
 
-  List<String> texts(List<Map<String, Object?>> bodies) => [
-    for (final b in bodies) b['text']! as String, // cast-ok: drawn here
+  List<String> texts(List<JsonObject> bodies) => [
+    for (final b in bodies) b.string('text'),
   ];
 
   test('every shape posts to chat.postMessage on slack.com', () {
@@ -99,19 +99,40 @@ void main() {
   });
 
   test('the shapes with link previews let Slack unfurl', () {
-    final [b] = granted('x', shape: SlackPostShape.threadWithLinkPreviews);
-    expect((b['unfurl_links'], b['unfurl_media']), (true, true));
+    expect(granted('x', shape: SlackPostShape.threadWithLinkPreviews), [
+      {
+        'channel': 'C0DEPLOYS',
+        'thread_ts': '1800000001.000100',
+        'text': 'x',
+        'unfurl_links': true,
+        'unfurl_media': true,
+      },
+    ]);
   });
 
   test('a shape for other pins, or not Slack\'s, is refused', () {
+    final notSlacks = PostShape.fromJson(
+      JsonValue.parse(
+        SlackPostShape.thread.json.withFields({'maxRequestsPerPost': 9}),
+      ),
+    );
+    final whatsApp = PostEndpoint.of(AddressSource.whatsapp, {
+      slackChannelPin: 'C0DEPLOYS',
+    })!;
     for (final (shape, to) in [
-      (SlackPostShape.directMessage, inThread),
-      (SlackPostShape.thread, inDm),
+      (SlackPostShape.directMessage.shape, inThread),
+      (SlackPostShape.thread.shape, inDm),
+      (SlackPostShape.directMessage.shape, whatsApp),
+      (notSlacks, inThread),
     ]) {
-      expect(
-        (answer(content('hi'), shape: shape, to: to) as RefusedToDraw).why,
-        WhyNotDrawn.unknownShape,
+      final answer = drawSlackPost(
+        trajectory: trajectory,
+        post: post,
+        shape: shape,
+        to: to,
+        content: content('hi'),
       );
+      expect((answer as RefusedToDraw).why, WhyNotDrawn.unknownShape);
     }
   });
 
