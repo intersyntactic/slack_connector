@@ -2,11 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show
-        ConversationKind,
-        PinnedBodyFields,
-        PostsWithPinnedBodyFields,
-        WebPostEndpoint;
+    show AddressSource, ConversationKind, PostEndpoint;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart' as relay;
@@ -63,25 +59,21 @@ relay.SlackReactionAdded reacted(
 /// Where posts in answer to [e] go in Slack, `<channel>/<thread>` or `<channel>`;
 /// null when it names no Slack conversation.
 String? postsTo(AddressedEvent e) => switch (e.postEndpoint) {
-  final PostsWithPinnedBodyFields to
-      when to == slackPostEndpointFrom(to.pinned) =>
-    [
-      to.pinned.pinned(slackChannelField),
-      ?to.pinned.pinned(slackThreadField),
-    ].join('/'),
+  final to? when to == slackPostEndpointFrom(to) => [
+    to.pinned(slackChannelPin),
+    ?to.pinned(slackThreadPin),
+  ].join('/'),
   _ => null,
 };
 
-/// The endpoint [slackPostEndpoint] makes for [pinned]'s channel and
-/// thread, to check an endpoint is exactly one it makes; null when [pinned]
-/// names no Slack channel.
-PostsWithPinnedBodyFields? slackPostEndpointFrom(PinnedBodyFields pinned) =>
-    switch (relay.SlackChannelId.parse(
-      pinned.pinned(slackChannelField) ?? '',
-    )) {
+/// The endpoint [slackPostEndpoint] makes for [to]'s channel and thread, to
+/// check an endpoint is exactly one it makes; null when [to] names no Slack
+/// channel.
+PostEndpoint? slackPostEndpointFrom(PostEndpoint to) =>
+    switch (relay.SlackChannelId.parse(to.pinned(slackChannelPin) ?? '')) {
       final channel? => slackPostEndpoint(
         channel,
-        thread: relay.SlackTs.parse(pinned.pinned(slackThreadField) ?? ''),
+        thread: relay.SlackTs.parse(to.pinned(slackThreadPin) ?? ''),
       ),
       null => null,
     };
@@ -174,14 +166,7 @@ void main() {
     expect(m.node.author.value, 'slack:workspace/$team/user/U0ADA');
     expect(m.node.source.value, '$channel|1800000001.000100');
     expect(m.key.value, 'message:1800000001.000100');
-    expect(
-      m.postEndpoint,
-      isA<WebPostEndpoint>().having(
-        (w) => w.origin,
-        'origin',
-        slackWebApiOrigin,
-      ),
-    );
+    expect(m.postEndpoint?.platform, AddressSource.slack);
     expect(postsTo(m), '$channel/1800000001.000100');
     expect(m.conversationKind, ConversationKind.publicChannel);
     expect(m.byAPerson, WhetherSaidByAPerson.saidByAPerson);

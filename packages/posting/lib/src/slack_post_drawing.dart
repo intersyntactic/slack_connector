@@ -1,0 +1,119 @@
+import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show
+        AnswerToPostGrant,
+        DrawnPost,
+        PostContent,
+        PostEndpoint,
+        PostShape,
+        PostText,
+        RefusedToDraw,
+        WhyNotDrawn,
+        withLineFeeds;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show EntryId, TrajectoryId;
+import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
+
+/// The bodies of the `chat.postMessage` requests that post [content] to
+/// [to] under [shape], for the post granted at [post] in [trajectory]; or
+/// a refusal when [shape] is none of [SlackPostShape]'s for [to]'s pins
+/// (`unknownShape`), or the post would take more than
+/// [slackMaxMessagesPerPost] messages (`tooLong`).
+///
+/// Each body is the shape's template filled in: [to]'s pins, one piece of
+/// text, and the shape's link-preview literals. The text and the footer are
+/// each escaped (`&`, `<`, `>`), so a post never mentions anyone or the
+/// channel, and split into pieces of at most [slackMaxTextLength] code
+/// units, at a line break where there is one, then a space, and never
+/// inside an escape or a character. The footer starts a message of its
+/// own, since a text slot holds a run of the text or of the footer, never
+/// both. A piece that is blank, as [PostText.parse] means it, is not sent,
+/// so the only text lost is text nobody can see.
+AnswerToPostGrant drawSlackPost({
+  required TrajectoryId trajectory,
+  required EntryId post,
+  required PostShape shape,
+  required PostEndpoint to,
+  required PostContent content,
+}) {
+  RefusedToDraw refused(WhyNotDrawn why) =>
+      RefusedToDraw(trajectory: trajectory, post: post, why: why);
+
+  final slackShape = SlackPostShape.of(shape);
+  final channel = to.pinned(slackChannelPin);
+  final thread = to.pinned(slackThreadPin);
+  if (slackShape == null ||
+      channel == null ||
+      slackShape.inThread != (thread != null)) {
+    return refused(WhyNotDrawn.unknownShape);
+  }
+  final pieces = [
+    ..._split(_escaped(content.text.value)),
+    if (content.footer case final footer?) ..._split(_escaped(footer.value)),
+  ];
+  if (pieces.length > slackMaxMessagesPerPost) {
+    return refused(WhyNotDrawn.tooLong);
+  }
+  final previews = slackShape.linkPreviews;
+  return DrawnPost.of(
+    trajectory: trajectory,
+    post: post,
+    bodies: [
+      for (final piece in pieces)
+        JsonObject.of({
+          'channel': channel,
+          'thread_ts': ?thread,
+          'text': piece,
+          'unfurl_links': previews,
+          'unfurl_media': previews,
+        }),
+    ],
+  )!; // post text is never blank, so the text leaves at least one piece
+}
+
+/// [text] read as the flight director reads approved text, then Slack's
+/// three control characters escaped.
+String _escaped(String text) =>
+    withLineFeeds(text)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+
+/// [text] in pieces of at most [slackMaxTextLength] code units, none of
+/// them blank as [PostText.parse] means it.
+List<String> _split(String text) {
+  const piece = slackMaxTextLength;
+  final pieces = <String>[];
+  // An index into [text], so no piece copies all the text after it.
+  var start = 0;
+  while (text.length - start > piece) {
+    final head = text.substring(start, start + piece);
+    final cut = _cutIn(head);
+    pieces.add(head.substring(0, cut));
+    start += cut;
+    if (text.startsWith('\n', start)) start += 1;
+  }
+  pieces.add(text.substring(start));
+  return [
+    for (final p in pieces)
+      if (PostText.parse(p) != null) p,
+  ];
+}
+
+/// Where to end a piece that starts as [head], [slackMaxTextLength] code
+/// units with more text after them.
+int _cutIn(String head) {
+  const half = slackMaxTextLength ~/ 2;
+  var cut = head.lastIndexOf('\n');
+  if (cut < half) cut = head.lastIndexOf(' ');
+  if (cut < half) cut = head.length;
+  // Not inside an escape such as `&amp;`.
+  final amp = head.lastIndexOf('&', cut - 1);
+  if (amp >= 0 && amp > cut - 5 && !head.substring(amp, cut).contains(';')) {
+    cut = amp;
+  }
+  // Not between the two halves of a surrogate pair.
+  final before = head.codeUnitAt(cut - 1);
+  if (before >= 0xD800 && before <= 0xDBFF) cut -= 1;
+  return cut;
+}

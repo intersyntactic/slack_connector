@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+
+- Requires is_conversation_vocabulary ^0.15.1, is_relayed_event_vocabulary
+  ^0.13.0 and is_slack_vocabulary ^0.3.0, for r5's post shapes. A
+  message's post endpoint is a `PostEndpoint` of platform `slack` pinning
+  `channel`, and `thread_ts` outside a DM.
+
 ## 0.23.0
 
 - Requires is_relay ^0.23.0, is_relayed_event_vocabulary ^0.12.0,
