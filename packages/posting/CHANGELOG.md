@@ -4,13 +4,12 @@ Each version is tagged `is_slack_posting-vX.Y.Z`, annotated, on main.
 
 ## 0.2.1
 
-- **A post goes out as at most `SlackPostRequests.maxMessages` (10)
-  messages.** Past that it is cut off: the tenth message ends with
-  `(post cut off)`, then the footer when the footer is no longer than
-  half a message. Each message is a `chat.postMessage` the flight director
-  grants on its own, so a runaway post drew one per 4,000 characters, and
-  a refusal partway through left dozens sent. Teams' posting caps at 10
-  too.
+- **A post that would take more than `SlackPostRequests.maxMessages` (10)
+  messages is refused.** `draw` returns `[]` for it, so the flight
+  director denies it as one that does not fit, before anything is sent,
+  and the agent learns it didn't fit. Each message is a `chat.postMessage`
+  the flight director grants on its own, so a runaway post drew one per
+  4,000 characters, and a refusal partway through left dozens sent.
 
 ## 0.2.0
 

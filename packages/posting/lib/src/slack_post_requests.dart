@@ -1,5 +1,3 @@
-import 'dart:math' show max;
-
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         PostContent,
@@ -30,8 +28,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
 /// into several messages, at a line break where there is one, then a
 /// space, and never inside an escape or a character. The footer ends the
 /// last message, or is a message of its own when it won't fit there. A
-/// post goes out as at most [maxMessages] messages; past that it is cut
-/// off, and the last message says so.
+/// post that would take more than [maxMessages] messages is not drawn.
 final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   const SlackPostRequests();
 
@@ -53,40 +50,26 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   /// characters such as U+200B only) is not sent, so the only other text
   /// lost is text nobody can see.
   ///
-  /// At most [maxMessages] messages. Past that the post is cut off and the
-  /// last message ends with [cutOffNote]. When the text itself was cut, the
-  /// footer follows the note if it is no longer than half a [piece], and is
-  /// dropped otherwise; when only the footer overflowed, the text goes out
-  /// whole and the footer is what is cut.
+  /// [] when the post would take more than [maxMessages] messages, so the
+  /// flight director denies it as one that does not fit, before anything
+  /// is sent.
   @override
   List<PostText> draw(
     PostsWithPinnedBodyFields to,
     TrajectoryId trajectory,
     PostContent content,
   ) {
-    final body = _split(_escaped(content.text.value));
-    final footer = switch (content.footer) {
-      final f? => _escaped(f.value),
-      null => null,
-    };
-    final pieces = [...body];
-    if (footer != null) {
-      final last = '${pieces.last}\n\n$footer';
+    final pieces = _split(_escaped(content.text.value));
+    if (content.footer case final footer?) {
+      final last = '${pieces.last}\n\n${_escaped(footer.value)}';
       if (last.length <= piece) {
         pieces.last = last;
       } else {
-        pieces.addAll(_split(footer));
+        pieces.addAll(_split(_escaped(footer.value)));
       }
     }
-    if (pieces.length > maxMessages) {
-      pieces.removeRange(maxMessages, pieces.length);
-      final textCut = body.length > maxMessages;
-      final ending = textCut && footer != null && footer.length <= piece ~/ 2
-          ? '\n\n$cutOffNote\n\n$footer'
-          : '\n\n$cutOffNote';
-      pieces.last = _endedWith(pieces.last, ending);
-    }
-    // _split keeps no blank piece and an ending only adds text, so none drops.
+    if (pieces.length > maxMessages) return const [];
+    // _split keeps no blank piece and a footer only adds text, so none drops.
     return [for (final text in pieces) ?PostText.parse(text)];
   }
 
@@ -94,24 +77,6 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
   /// the flight director grants separately, and Slack may refuse one
   /// partway through, so a runaway post must not become hundreds.
   static const maxMessages = 10;
-
-  /// What ends the last message of a post cut off at [maxMessages].
-  static const cutOffNote = '(post cut off)';
-
-  /// [text] shortened so that it and [ending] fit in a [piece], then
-  /// [ending]. It loses as little as it can: it ends at the last line break
-  /// or space within [_nearBreak] of the room, or else at the room itself.
-  static String _endedWith(String text, String ending) {
-    final room = piece - ending.length;
-    if (text.length <= room) return '$text$ending';
-    final head = text.substring(0, room);
-    final brk = max(head.lastIndexOf('\n'), head.lastIndexOf(' '));
-    final cut = _safe(head, brk >= room - _nearBreak ? brk : room);
-    return '${head.substring(0, cut)}$ending';
-  }
-
-  /// How far back from the room [_endedWith] looks for a break.
-  static const _nearBreak = 200;
 
   /// Slack's 429, and its `"ok": false` with one of [_refusals], posted
   /// nothing; an answer with a `ts` posted the message it names; any other
@@ -158,19 +123,12 @@ final class SlackPostRequests implements WritesPinnedBodyPostRequests {
     ];
   }
 
-  /// Where to end a piece that starts as [head], with more text after it.
+  /// Where to end a piece that starts as [head], [piece] code units with
+  /// more text after them.
   static int _cutIn(String head) {
-    final half = head.length ~/ 2;
     var cut = head.lastIndexOf('\n');
-    if (cut < half) cut = head.lastIndexOf(' ');
-    if (cut < half) cut = head.length;
-    return _safe(head, cut);
-  }
-
-  /// [cut], moved back out of an escape such as `&amp;` and from between
-  /// the two halves of a surrogate pair in [head].
-  static int _safe(String head, int start) {
-    var cut = start;
+    if (cut < piece ~/ 2) cut = head.lastIndexOf(' ');
+    if (cut < piece ~/ 2) cut = piece;
     // Not inside an escape such as `&amp;`.
     final amp = head.lastIndexOf('&', cut - 1);
     if (amp >= 0 && amp > cut - 5 && !head.substring(amp, cut).contains(';')) {
