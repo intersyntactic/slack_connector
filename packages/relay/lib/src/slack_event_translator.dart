@@ -4,7 +4,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
-        PostsWithPinnedBodyFields,
+        PostEndpoint,
         ReceivedText,
         UserSaid;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
@@ -237,7 +237,7 @@ final class _SlackPlace {
 
   final AddressInExternalSystem address;
   final AddressInExternalSystem? containing;
-  final PostsWithPinnedBodyFields posts;
+  final PostEndpoint posts;
 
   /// A DM with one person, the app's Messages tab included, is one address;
   /// anywhere else, a group DM included, each thread is one, inside its

@@ -11,3 +11,11 @@ workspace:
   - packages/vocabulary
   - packages/relay
   - packages/posting
+
+# is_relayed_event_vocabulary 0.13.0 from its open PR until it is on
+# pub.dev; this branch doesn't merge before then.
+dependency_overrides:
+  is_relayed_event_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/relayed_event_vocabulary
+      ref: 64398c65765bdaf013acb3782f356424311b2e55

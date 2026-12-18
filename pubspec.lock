@@ -173,10 +173,10 @@ packages:
     dependency: transitive
     description:
       name: is_conversation_vocabulary
-      sha256: "872c64dd4697053e7616587a2690e7909dd4740fad73da9b0c93bc8eb0285d92"
+      sha256: "41993c4b6f11d36a038ffa7622b643e43c270b4d241cd84eef85bb81607dd1bb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.14.0"
+    version: "0.15.1"
   is_logbook_client:
     dependency: transitive
     description:
@@ -226,13 +226,14 @@ packages:
     source: hosted
     version: "0.23.0"
   is_relayed_event_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_relayed_event_vocabulary
-      sha256: "190d7fc74e120b7f2186074ddd32c9131c72e7b1e1bbb878c4974075ec753b9e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.12.0"
+      path: "."
+      ref: "64398c65765bdaf013acb3782f356424311b2e55"
+      resolved-ref: "64398c65765bdaf013acb3782f356424311b2e55"
+      url: "https://github.com/intersyntactic/relayed_event_vocabulary"
+    source: git
+    version: "0.13.0"
   is_web_address_vocabulary:
     dependency: transitive
     description:
