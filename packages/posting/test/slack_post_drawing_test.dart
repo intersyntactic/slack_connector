@@ -116,7 +116,7 @@ void main() {
         SlackPostShape.thread.json.withFields({'maxRequestsPerPost': 9}),
       ),
     );
-    final whatsApp = PostEndpoint.of(AddressSource.whatsapp, {
+    final whatsApp = PostEndpoint.of(PlatformName.parse('whatsapp')!, {
       slackChannelPin: 'C0DEPLOYS',
     })!;
     for (final (shape, to) in [

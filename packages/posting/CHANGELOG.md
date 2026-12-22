@@ -4,11 +4,10 @@ Each version is tagged `is_slack_posting-vX.Y.Z`, annotated, on main.
 
 ## 0.3.0
 
-- Requires is_conversation_vocabulary ^0.15.1 and is_slack_vocabulary
+- Requires is_conversation_vocabulary ^0.16.0 and is_slack_vocabulary
   ^0.3.0.
 - **`drawSlackPost`** replaces `SlackPostRequests`. It answers a granted
-  post with a `DrawnPost`, each body the Slack shape's template filled
-  in, or a `RefusedToDraw`: `unknownShape` for a shape that isn't one of
+  post with a `DrawnPost`, each body `drawFromShape`'s for one piece, or a `RefusedToDraw`: `unknownShape` for a shape that isn't one of
   `SlackPostShape`'s for the endpoint's pins, `tooLong` for a post that
   would take more than 10 messages. The reading rule moved into the shape.
 - **The footer is a message of its own.** A text slot holds a run of the

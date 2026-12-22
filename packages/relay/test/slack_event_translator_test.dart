@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressSource, ConversationKind, PostEndpoint;
+    show ConversationKind, PostEndpoint;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart' as relay;
@@ -166,7 +166,7 @@ void main() {
     expect(m.node.author.value, 'slack:workspace/$team/user/U0ADA');
     expect(m.node.source.value, '$channel|1800000001.000100');
     expect(m.key.value, 'message:1800000001.000100');
-    expect(m.postEndpoint?.platform, AddressSource.slack);
+    expect(m.postEndpoint?.platform, slackPlatform);
     expect(postsTo(m), '$channel/1800000001.000100');
     expect(m.conversationKind, ConversationKind.publicChannel);
     expect(m.byAPerson, WhetherSaidByAPerson.saidByAPerson);

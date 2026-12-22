@@ -170,13 +170,13 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
       name: is_conversation_vocabulary
-      sha256: "41993c4b6f11d36a038ffa7622b643e43c270b4d241cd84eef85bb81607dd1bb"
+      sha256: "2c5a6dfa14cdc741cad6be25508f87392d65ce57b0edf002b87a600e835f231f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.1"
+    version: "0.16.0"
   is_logbook_client:
     dependency: transitive
     description:

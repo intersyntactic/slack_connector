@@ -1,8 +1,8 @@
-import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AnswerToPostGrant,
         DrawnPost,
+        drawFromShape,
         PostContent,
         PostEndpoint,
         PostShape,
@@ -20,8 +20,9 @@ import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 /// (`unknownShape`), or the post would take more than
 /// [slackMaxMessagesPerPost] messages (`tooLong`).
 ///
-/// Each body is the shape's template filled in: [to]'s pins, one piece of
-/// text, and the shape's link-preview literals. The text and the footer are
+/// Each body is [drawFromShape]'s: the shape's template filled in with
+/// [to]'s pins, one piece of text, and the shape's literals. The text and
+/// the footer are
 /// each escaped (`&`, `<`, `>`), so a post never mentions anyone or the
 /// channel, and split into pieces of at most [slackMaxTextLength] code
 /// units, at a line break where there is one, then a space, and never
@@ -39,15 +40,11 @@ AnswerToPostGrant drawSlackPost({
   RefusedToDraw refused(WhyNotDrawn why) =>
       RefusedToDraw(trajectory: trajectory, post: post, why: why);
 
-  final slackShape = SlackPostShape.of(shape);
-  final channel = to.pinned(slackChannelPin);
-  if (slackShape == null ||
+  if (SlackPostShape.of(shape) == null ||
       to.platform != shape.platform ||
-      !shape.admitsPins(to.pinMap) ||
-      channel == null) {
+      !shape.admitsPins(to.pinMap)) {
     return refused(WhyNotDrawn.unknownShape);
   }
-  final thread = to.pinned(slackThreadPin);
   final pieces = [
     ..._split(_escaped(content.text.value)),
     if (content.footer case final footer?) ..._split(_escaped(footer.value)),
@@ -55,19 +52,17 @@ AnswerToPostGrant drawSlackPost({
   if (pieces.length > slackMaxMessagesPerPost) {
     return refused(WhyNotDrawn.tooLong);
   }
-  final previews = slackShape.linkPreviews;
   return DrawnPost.of(
     trajectory: trajectory,
     post: post,
     bodies: [
       for (final piece in pieces)
-        JsonObject.of({
-          'channel': channel,
-          'thread_ts': ?thread,
-          'text': piece,
-          'unfurl_links': previews,
-          'unfurl_media': previews,
-        }),
+        drawFromShape(
+          shape: shape,
+          to: to,
+          trajectory: trajectory,
+          text: PostText.parse(_unescaped(piece))!, // _split keeps no blank
+        )!, // the shape admits [to], and a piece fits its slot
     ],
   )!; // post text is never blank, so the text leaves at least one piece
 }
@@ -79,6 +74,16 @@ String _escaped(String text) =>
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;');
+
+/// [escaped] as the text it was escaped from. Exact for a piece of
+/// [_escaped] text, which a split never cuts inside an escape.
+String _unescaped(String escaped) =>
+    escaped.replaceAllMapped(_escape, (m) => _escapedFrom[m[0]]!);
+
+/// Each of Slack's escapes and the character it stands for.
+const _escapedFrom = {'&amp;': '&', '&lt;': '<', '&gt;': '>'};
+
+final _escape = RegExp('&amp;|&lt;|&gt;');
 
 /// [text] in pieces of at most [slackMaxTextLength] code units, none of
 /// them blank as [PostText.parse] means it.

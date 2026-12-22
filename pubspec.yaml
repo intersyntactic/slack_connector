@@ -13,8 +13,10 @@ workspace:
   - packages/posting
 
 # is_relayed_event_vocabulary 0.13.0 from its open PR until it is on
-# pub.dev; this branch doesn't merge before then.
+# pub.dev, held to is_conversation_vocabulary 0.16.0 though it asks for
+# ^0.15.0; this branch doesn't merge before both are settled.
 dependency_overrides:
+  is_conversation_vocabulary: 0.16.0
   is_relayed_event_vocabulary:
     git:
       url: https://github.com/intersyntactic/relayed_event_vocabulary

@@ -1,6 +1,6 @@
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressSource, PinName, PostEndpoint, PostShape;
+    show PinName, PlatformName, PostEndpoint, PostShape;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         CreationReadingRule,
@@ -14,6 +14,9 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
 
 import 'slack_ids.dart' show SlackChannelId, SlackTs;
 
+/// Slack, as a platform is named in addresses, endpoints and shapes.
+final slackPlatform = PlatformName.parse('slack')!;
+
 /// The pin naming a post's conversation: `chat.postMessage`'s `channel`.
 final slackChannelPin = PinName.parse('channel')!;
 
@@ -24,7 +27,7 @@ final slackThreadPin = PinName.parse('thread_ts')!;
 /// with no thread pins no `thread_ts`, so it is granted only under a shape
 /// that has none and can't land in someone else's thread.
 PostEndpoint slackPostEndpoint(SlackChannelId channel, {SlackTs? thread}) =>
-    PostEndpoint.of(AddressSource.slack, {
+    PostEndpoint.of(slackPlatform, {
       slackChannelPin: '$channel',
       slackThreadPin: ?thread?.toString(),
     })!; // a Slack id is never empty and JSON carries it
@@ -69,7 +72,7 @@ enum SlackPostShape {
 
   /// This shape as JSON, the data Nick signs off.
   JsonObject get json => JsonObject.of({
-    'platform': AddressSource.slack.prefix,
+    'platform': slackPlatform.value,
     'address': {
       'base': {'literal': 'https://slack.com/api/'},
       'segments': [
