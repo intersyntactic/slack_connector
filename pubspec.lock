@@ -170,7 +170,7 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
       name: is_conversation_vocabulary
       sha256: "2c5a6dfa14cdc741cad6be25508f87392d65ce57b0edf002b87a600e835f231f"
@@ -229,8 +229,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "64398c65765bdaf013acb3782f356424311b2e55"
-      resolved-ref: "64398c65765bdaf013acb3782f356424311b2e55"
+      ref: "2f82dfd1e107c0555c216daa6467345e5b3b4ca2"
+      resolved-ref: "2f82dfd1e107c0555c216daa6467345e5b3b4ca2"
       url: "https://github.com/intersyntactic/relayed_event_vocabulary"
     source: git
     version: "0.13.0"
