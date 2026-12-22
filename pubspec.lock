@@ -229,8 +229,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "2f82dfd1e107c0555c216daa6467345e5b3b4ca2"
-      resolved-ref: "2f82dfd1e107c0555c216daa6467345e5b3b4ca2"
+      ref: "223e64843d7311976d675cb9a767afc98b19f6f3"
+      resolved-ref: "223e64843d7311976d675cb9a767afc98b19f6f3"
       url: "https://github.com/intersyntactic/relayed_event_vocabulary"
     source: git
     version: "0.13.0"

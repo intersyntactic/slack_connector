@@ -18,4 +18,4 @@ dependency_overrides:
   is_relayed_event_vocabulary:
     git:
       url: https://github.com/intersyntactic/relayed_event_vocabulary
-      ref: 2f82dfd1e107c0555c216daa6467345e5b3b4ca2
+      ref: 223e64843d7311976d675cb9a767afc98b19f6f3
