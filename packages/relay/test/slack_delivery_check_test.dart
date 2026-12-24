@@ -9,6 +9,7 @@ import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
+import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 import 'package:test/test.dart';
 
 final secret = SlackSigningSecret.parse('correct horse battery staple')!;
