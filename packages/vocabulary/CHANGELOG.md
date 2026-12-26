@@ -4,7 +4,8 @@ Each version is tagged `is_slack_vocabulary-vX.Y.Z`, annotated, on main.
 
 ## 0.3.0
 
-- Requires is_conversation_vocabulary ^0.16.0: a post is checked against
+- Requires is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
+  ^0.14.0: a post is checked against
   a post shape, data Nick signs off.
 - **`SlackPostShape`**: Slack's four shapes, a thread's and a DM's, each
   with link previews off (`unfurl_links` and `unfurl_media` false) or on.

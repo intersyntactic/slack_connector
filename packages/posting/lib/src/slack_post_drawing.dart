@@ -8,8 +8,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostShape,
         PostText,
         RefusedToDraw,
-        WhyNotDrawn,
-        withLineFeeds;
+        textSlotSources,
+        WhyNotDrawn;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show EntryId, TrajectoryId;
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
@@ -21,14 +21,12 @@ import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 /// [slackMaxMessagesPerPost] messages (`tooLong`).
 ///
 /// Each body is [drawFromShape]'s: the shape's template filled in with
-/// [to]'s pins, one piece of text, and the shape's literals. The text and
-/// the footer are
-/// each escaped (`&`, `<`, `>`), so a post never mentions anyone or the
-/// channel, and split into pieces of at most [slackMaxTextLength] code
-/// units, at a line break where there is one, then a space, and never
-/// inside an escape or a character. The footer starts a message of its
-/// own, since a text slot holds a run of the text or of the footer, never
-/// both. A piece that is blank, as [PostText.parse] means it, is not sent,
+/// [to]'s pins, one piece of text, and the shape's literals. Each of
+/// [textSlotSources] (the text and the footer apart, or joined when the
+/// shape has a footer join) is escaped (`&`, `<`, `>`), so a post never
+/// mentions anyone or the channel, and split into pieces of at most
+/// [slackMaxTextLength] code units, at a line break where there is one,
+/// then a space, and never inside an escape or a character. A piece that is blank, as [PostText.parse] means it, is not sent,
 /// so the only text lost is text nobody can see.
 AnswerToPostGrant drawSlackPost({
   required TrajectoryId trajectory,
@@ -46,8 +44,8 @@ AnswerToPostGrant drawSlackPost({
     return refused(WhyNotDrawn.unknownShape);
   }
   final pieces = [
-    ..._split(_escaped(content.text.value)),
-    if (content.footer case final footer?) ..._split(_escaped(footer.value)),
+    for (final source in textSlotSources(shape, content))
+      ..._split(_escaped(source)),
   ];
   if (pieces.length > slackMaxMessagesPerPost) {
     return refused(WhyNotDrawn.tooLong);
@@ -67,13 +65,11 @@ AnswerToPostGrant drawSlackPost({
   )!; // post text is never blank, so the text leaves at least one piece
 }
 
-/// [text] read as the flight director reads approved text, then Slack's
-/// three control characters escaped.
-String _escaped(String text) =>
-    withLineFeeds(text)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
+/// [text] with Slack's three control characters escaped.
+String _escaped(String text) => text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
 
 /// [escaped] as the text it was escaped from. Exact for a piece of
 /// [_escaped] text, which a split never cuts inside an escape.
