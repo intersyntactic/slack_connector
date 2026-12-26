@@ -11,3 +11,15 @@ workspace:
   - packages/vocabulary
   - packages/relay
   - packages/posting
+
+# is_relayed_event_vocabulary 0.13.0 and is_conversation_vocabulary 0.17.0
+# from git until they are on pub.dev; this branch doesn't merge before then.
+dependency_overrides:
+  is_relayed_event_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/relayed_event_vocabulary
+      ref: f1250afe834e694aa9585d0fab7b21695a4626b7
+  is_conversation_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/conversation_vocabulary
+      ref: 9c58691761b27fbde94db5cc3be4644a97fea4f0

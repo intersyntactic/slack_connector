@@ -2,6 +2,24 @@
 
 Each version is tagged `is_slack_vocabulary-vX.Y.Z`, annotated, on main.
 
+## 0.3.0
+
+- Requires is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
+  ^0.14.0: a post is checked against
+  a post shape, data Nick signs off.
+- **`SlackPostShape`**: Slack's four shapes, a thread's and a DM's, each
+  with link previews off (`unfurl_links` and `unfurl_media` false) or on.
+  `json` is the data that is signed off; `shape` is it read back; `of`
+  names the one a `PostShape` is. Each allows at most
+  `slackMaxMessagesPerPost` (10) messages of at most
+  `slackMaxTextLength` (4,000) code units, and reads Slack's answer by the
+  rule `is_slack_posting` used to give.
+- `slackPlatform`: Slack's `PlatformName`, which core no longer names.
+- `slackPostEndpoint` returns a `PostEndpoint` pinning `channel`, and
+  `thread_ts` for a thread (`slackChannelPin`, `slackThreadPin`).
+  `slackWebApiOrigin`, `slackPostMessagePath` and the three
+  `BodyFieldName`s are gone: the shape holds the address and fields.
+
 ## 0.2.0
 
 - Requires is_conversation_vocabulary ^0.14.0, whose

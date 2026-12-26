@@ -2,8 +2,8 @@ name: is_slack_vocabulary
 description: >
   What Slack's relay and posting must agree on: Slack's ids, how one becomes
   part of an intersyntactic address or id, how a Slack person is named, and
-  where a post to a Slack conversation goes.
-version: 0.2.0
+  where a post to a Slack conversation goes and the shapes a post takes.
+version: 0.3.0
 repository: https://github.com/intersyntactic/slack_connector
 resolution: workspace
 
@@ -11,9 +11,10 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  is_conversation_vocabulary: ^0.14.0
+  checked_json: ^0.7.7
+  is_conversation_vocabulary: ^0.17.0
   is_node_vocabulary: ^0.1.0
-  is_web_address_vocabulary: ^0.4.2
+  is_web_request_vocabulary: ^0.14.0
 
 dev_dependencies:
   lints: ^6.1.0

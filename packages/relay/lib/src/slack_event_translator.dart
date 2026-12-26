@@ -4,7 +4,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
-        PostsWithPinnedBodyFields,
+        PostEndpoint,
         ReceivedText,
         UserSaid;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
@@ -153,7 +153,7 @@ final class SlackEventTranslator implements TranslatesRelayedEvents {
   /// A pattern for a mention of [bot], `<@U…>` or `<@U…|name>`. The name
   /// stops at a `<`, so a search of text full of unclosed mentions reads it
   /// once, not once for each.
-  static String _mentionOf(relay.SlackUserId bot) =>
+  static String _mentionOf(SlackUserId bot) =>
       '<@${RegExp.escape('$bot')}(\\|[^<>]*)?>';
 
   /// The kind of conversation Slack's channel type names; [type] is null
@@ -220,7 +220,7 @@ final class SlackEventTranslator implements TranslatesRelayedEvents {
 
   /// [text] without [bot]'s mention at its start. Anyone else's mention
   /// stays: it says who the message is for.
-  static String _withoutMentionOf(relay.SlackUserId? bot, String text) =>
+  static String _withoutMentionOf(SlackUserId? bot, String text) =>
       switch (bot) {
         final bot? => text.replaceFirst(
           RegExp('^\\s*${_mentionOf(bot)}\\s*'),
@@ -237,7 +237,7 @@ final class _SlackPlace {
 
   final AddressInExternalSystem address;
   final AddressInExternalSystem? containing;
-  final PostsWithPinnedBodyFields posts;
+  final PostEndpoint posts;
 
   /// A DM with one person, the app's Messages tab included, is one address;
   /// anywhere else, a group DM included, each thread is one, inside its

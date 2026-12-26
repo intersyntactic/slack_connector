@@ -2,13 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show
-        ConversationKind,
-        PinnedBodyFields,
-        PostsWithPinnedBodyFields,
-        WebPostEndpoint;
+    show ConversationKind, PostEndpoint;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
+import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 import 'package:is_slack_relay/is_slack_relay.dart' as relay;
 import 'package:test/test.dart';
 
@@ -32,18 +29,18 @@ relay.SlackMessage said({
   bool mention = false,
 }) => relay.SlackMessage(
   mention: mention,
-  workspace: relay.SlackWorkspaceId.parse(team)!,
-  channel: relay.SlackChannelId.parse(inChannel)!,
-  threadTs: relay.SlackTs.parse(threadTs ?? ts)!,
-  rawThreadTs: relay.SlackTs.parse(threadTs ?? ''),
-  user: relay.SlackUserId.parse(user ?? ''),
+  workspace: SlackWorkspaceId.parse(team)!,
+  channel: SlackChannelId.parse(inChannel)!,
+  threadTs: SlackTs.parse(threadTs ?? ts)!,
+  rawThreadTs: SlackTs.parse(threadTs ?? ''),
+  user: SlackUserId.parse(user ?? ''),
   text: text,
-  eventTs: relay.SlackTs.parse(ts),
+  eventTs: SlackTs.parse(ts),
   subtype: subtype,
-  botId: relay.SlackBotId.parse(botId ?? ''),
+  botId: SlackBotId.parse(botId ?? ''),
   channelType: channelType,
-  deliveredForUser: relay.SlackUserId.parse(deliveredForUser ?? ''),
-  enterprise: relay.SlackEnterpriseId.parse(enterprise ?? ''),
+  deliveredForUser: SlackUserId.parse(deliveredForUser ?? ''),
+  enterprise: SlackEnterpriseId.parse(enterprise ?? ''),
 );
 
 relay.SlackReactionAdded reacted(
@@ -51,37 +48,33 @@ relay.SlackReactionAdded reacted(
   String targetTs, {
   String eventTs = '1800000099.000100',
 }) => relay.SlackReactionAdded(
-  workspace: relay.SlackWorkspaceId.parse(team)!,
-  channel: relay.SlackChannelId.parse(channel)!,
-  user: relay.SlackUserId.parse('U0BEA')!,
-  reaction: relay.SlackReactionName.parse(emoji)!,
-  targetTs: relay.SlackTs.parse(targetTs)!,
-  eventTs: relay.SlackTs.parse(eventTs)!,
-  deliveredForUser: relay.SlackUserId.parse(ourBot),
+  workspace: SlackWorkspaceId.parse(team)!,
+  channel: SlackChannelId.parse(channel)!,
+  user: SlackUserId.parse('U0BEA')!,
+  reaction: SlackReactionName.parse(emoji)!,
+  targetTs: SlackTs.parse(targetTs)!,
+  eventTs: SlackTs.parse(eventTs)!,
+  deliveredForUser: SlackUserId.parse(ourBot),
 );
 
 /// Where posts in answer to [e] go in Slack, `<channel>/<thread>` or `<channel>`;
 /// null when it names no Slack conversation.
 String? postsTo(AddressedEvent e) => switch (e.postEndpoint) {
-  final PostsWithPinnedBodyFields to
-      when to == slackPostEndpointFrom(to.pinned) =>
-    [
-      to.pinned.pinned(slackChannelField),
-      ?to.pinned.pinned(slackThreadField),
-    ].join('/'),
+  final to? when to == slackPostEndpointFrom(to) => [
+    to.pinned(slackChannelPin),
+    ?to.pinned(slackThreadPin),
+  ].join('/'),
   _ => null,
 };
 
-/// The endpoint [slackPostEndpoint] makes for [pinned]'s channel and
-/// thread, to check an endpoint is exactly one it makes; null when [pinned]
-/// names no Slack channel.
-PostsWithPinnedBodyFields? slackPostEndpointFrom(PinnedBodyFields pinned) =>
-    switch (relay.SlackChannelId.parse(
-      pinned.pinned(slackChannelField) ?? '',
-    )) {
+/// The endpoint [slackPostEndpoint] makes for [to]'s channel and thread, to
+/// check an endpoint is exactly one it makes; null when [to] names no Slack
+/// channel.
+PostEndpoint? slackPostEndpointFrom(PostEndpoint to) =>
+    switch (SlackChannelId.parse(to.pinned(slackChannelPin) ?? '')) {
       final channel? => slackPostEndpoint(
         channel,
-        thread: relay.SlackTs.parse(pinned.pinned(slackThreadField) ?? ''),
+        thread: SlackTs.parse(to.pinned(slackThreadPin) ?? ''),
       ),
       null => null,
     };
@@ -174,14 +167,7 @@ void main() {
     expect(m.node.author.value, 'slack:workspace/$team/user/U0ADA');
     expect(m.node.source.value, '$channel|1800000001.000100');
     expect(m.key.value, 'message:1800000001.000100');
-    expect(
-      m.postEndpoint,
-      isA<WebPostEndpoint>().having(
-        (w) => w.origin,
-        'origin',
-        slackWebApiOrigin,
-      ),
-    );
+    expect(m.postEndpoint?.platform, slackPlatform);
     expect(postsTo(m), '$channel/1800000001.000100');
     expect(m.conversationKind, ConversationKind.publicChannel);
     expect(m.byAPerson, WhetherSaidByAPerson.saidByAPerson);
@@ -368,21 +354,21 @@ void main() {
       ),
       reacted('white_check_mark', '1800000005.000100'),
       relay.SlackMessageEdited(
-        workspace: relay.SlackWorkspaceId.parse(team)!,
-        channel: relay.SlackChannelId.parse(channel)!,
-        threadTs: relay.SlackTs.parse('1800000007.000100')!,
-        messageTs: relay.SlackTs.parse('1800000007.000100')!,
-        editTs: relay.SlackTs.parse('1800000007.000200')!,
-        author: relay.SlackUserId.parse('U0ADA'),
+        workspace: SlackWorkspaceId.parse(team)!,
+        channel: SlackChannelId.parse(channel)!,
+        threadTs: SlackTs.parse('1800000007.000100')!,
+        messageTs: SlackTs.parse('1800000007.000100')!,
+        editTs: SlackTs.parse('1800000007.000200')!,
+        author: SlackUserId.parse('U0ADA'),
         text: 'deployed checkout-v3 to staging, needs e2e',
-        deliveredForUser: relay.SlackUserId.parse(ourBot),
+        deliveredForUser: SlackUserId.parse(ourBot),
       ),
       relay.SlackMessageDeleted(
-        workspace: relay.SlackWorkspaceId.parse(team)!,
-        channel: relay.SlackChannelId.parse(channel)!,
-        deletedTs: relay.SlackTs.parse('1800000007.000100')!,
-        deletionTs: relay.SlackTs.parse('1800000007.000300')!,
-        deliveredForUser: relay.SlackUserId.parse(ourBot),
+        workspace: SlackWorkspaceId.parse(team)!,
+        channel: SlackChannelId.parse(channel)!,
+        deletedTs: SlackTs.parse('1800000007.000100')!,
+        deletionTs: SlackTs.parse('1800000007.000300')!,
+        deliveredForUser: SlackUserId.parse(ourBot),
       ),
     ]) {
       expect(translatedEvent(event), isA<NothingToAdmit>());

@@ -1,6 +1,6 @@
-/// The agent's posts to Slack: [SlackPostRequests] splits a granted post into
-/// the text of each `chat.postMessage` request, escaped so it pings no one,
-/// and gives the rule Slack's answers are read by.
+/// The agent's posts to Slack: [drawSlackPost] draws a granted post as the
+/// bodies of `chat.postMessage` requests, escaped so they ping no one, or
+/// refuses one it can't draw. It sends nothing and holds no token.
 library;
 
-export 'src/slack_post_requests.dart';
+export 'src/slack_post_drawing.dart';
