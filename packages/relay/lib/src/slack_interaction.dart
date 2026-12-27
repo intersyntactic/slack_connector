@@ -5,6 +5,9 @@
 /// family of its own.
 library;
 
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecretSha256;
+
 import 'slack_event.dart';
 
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
@@ -83,6 +86,7 @@ final class SlackBlockActions extends SlackInteraction {
     this.containerMessageTs,
     this.isEphemeral = false,
     this.threadTs,
+    this.messageAuthor,
     this.responseUrl,
   }) : actions = List.unmodifiable(actions);
 
@@ -100,10 +104,13 @@ final class SlackBlockActions extends SlackInteraction {
   /// `container.is_ephemeral`: the message was shown only to [user].
   final bool isEphemeral;
 
-  /// `message.thread_ts`, when Slack sends the message and it is a reply.
-  /// Slack's docs don't say whether an ephemeral message is sent, so a
-  /// reply that must be placed should carry its anchor in its own blocks.
+  /// `message.thread_ts`, else `container.thread_ts`. A message with replies
+  /// names itself.
   final SlackTs? threadTs;
+
+  /// `message.user`: who posted the message holding the blocks, when Slack
+  /// sends the message.
+  final SlackUserId? messageAuthor;
 
   /// Where a reply can go; null for a block outside a message.
   final SlackResponseUrl? responseUrl;
@@ -154,11 +161,13 @@ final class SlackButtonClicked extends SlackBlockAction {
     required super.actionId,
     required super.blockId,
     super.actionTs,
-    this.value,
+    this.cardSecretSha256,
   });
 
-  /// The button's `value`, when the app set one.
-  final String? value;
+  /// The sha256 of the approval card secret the button's `value` holds; null
+  /// when it holds none. The value itself is kept nowhere: whoever reads it
+  /// could approve with it.
+  final ApprovalCardSecretSha256? cardSecretSha256;
 }
 
 /// An element no case here covers; [type] is the element type Slack named.

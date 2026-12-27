@@ -2,6 +2,18 @@
 
 ## 0.24.0
 
+- **Breaking: the relay keeps a projection, never Slack's bytes.**
+  `SlackDeliveryCheck` is a `ChecksAndProjectsDeliveries`, and
+  `SlackProjection` is all that is recorded: a message without its blocks, a
+  press on an approval card with its secret's sha256, or nothing read. An
+  approval card's secret, or a `response_url`, reaches no entry, no kept
+  file and no log line.
+- **A press on an approval card's Approve or Refuse** is translated as a
+  `ShownMessageJudged`. One with no well-formed secret is refused 400.
+- **Breaking:** `SlackButtonClicked.value` is gone, for `cardSecretSha256`;
+  `rawEvent` is gone from every `SlackEvent`; `slackRecordedEvent` and
+  `slackRecordedInteraction` are gone, since no Slack body is recorded; and
+  `SlackEventTranslator` takes no `read`.
 - Requires is_conversation_vocabulary ^0.17.0, is_relayed_event_vocabulary
   ^0.13.0 and is_slack_vocabulary ^0.3.0, for r5's post shapes. A
   message's post endpoint is a `PostEndpoint` of platform `slack` pinning

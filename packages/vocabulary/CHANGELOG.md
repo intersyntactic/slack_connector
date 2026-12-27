@@ -4,6 +4,11 @@ Each version is tagged `is_slack_vocabulary-vX.Y.Z`, annotated, on main.
 
 ## 0.3.0
 
+- **`SlackApprovalCardShape`**: the shapes of an approval card, in a thread
+  or a DM: the flight director's account, the action and the agent's reason,
+  each whole and under a fixed heading, with an Approve and a Refuse button,
+  `SlackCardButton`. A zero-width space follows each character Slack could
+  show as something else, so text copied off a card holds those too.
 - Requires is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
   ^0.14.0: a post is checked against
   a post shape, data Nick signs off.

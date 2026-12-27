@@ -1,18 +1,17 @@
-import 'dart:typed_data';
-
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
         ConversationKind,
         PostEndpoint,
         ReceivedText,
+        ServerAssignedMessageId,
         UserSaid;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
-import 'slack_delivery.dart' as relay;
 import 'slack_event.dart' as relay;
+import 'slack_projection.dart';
 
 /// The source Slack deliveries are recorded as: kind `slack-event`, on
 /// [slackPlatform].
@@ -32,8 +31,11 @@ final slackEventSource = RelayedEventSource.of(slackPlatform);
 ///   [NothingToAdmit]. So is a bot's message when Slack named no user it was
 ///   delivered for: it may be ours, and admitting our own posts would feed
 ///   the agent its own words.
-/// - A reaction, an edit, a delete, a slash command and an interaction are
-///   [NothingToAdmit]. Whether a reaction is on a message our bot posted
+/// - A press on an approval card's Approve or Refuse is a
+///   [ShownMessageJudged] naming the card by its `ts`, at the address
+///   messages in its conversation name.
+/// - A reaction, an edit, a delete, a slash command and any other
+///   interaction are [NothingToAdmit]. Whether a reaction is on a message our bot posted
 ///   can't be told from the reaction's own delivery.
 ///
 /// Addresses: in a channel or a group DM each thread is its own address,
@@ -46,44 +48,68 @@ final slackEventSource = RelayedEventSource.of(slackPlatform);
 /// which for a top-level message is the message itself. A DM with one person
 /// has no thread.
 final class SlackEventTranslator implements TranslatesRelayedEvents {
-  const SlackEventTranslator({this.read = relay.readSlackDelivery});
-
-  /// The relay's read of one delivery's bytes, the same one its check runs
-  /// after comparing the signature.
-  final relay.SlackDelivery Function(Uint8List bytes) read;
+  const SlackEventTranslator();
 
   @override
   RelayedEventSource get source => slackEventSource;
 
-  /// [Unreadable] for bytes the relay reads as no delivery Slack sends.
+  /// [Unreadable] for bytes that aren't a [SlackProjection] the relay
+  /// records, one of Slack's own bodies among them.
   @override
-  Translations translate(RelayedEvent event) =>
-      Translations.one(switch (read(event.bytes)) {
-        relay.SlackDeliveredEvent(:final event) => switch (_said(event)) {
-          final said? => Translated(said),
-          null => const NothingToAdmit(),
+  Translations translate(RelayedEvent event) {
+    final SlackProjection recorded;
+    try {
+      recorded = SlackProjection.decode(event.bytes);
+    } on FormatException {
+      return Translations.one(const Unreadable());
+    }
+    final read = switch (recorded) {
+      SlackProjectedMessage(:final message) => _messageSaid(message),
+      SlackCardPress() => _pressed(recorded),
+      SlackNothingRead() => null,
+    };
+    // An id too long for the vocabulary is nothing to admit either.
+    return Translations.one(
+      read == null ? const NothingToAdmit() : Translated(read),
+    );
+  }
+
+  static ShownMessageJudged? _pressed(SlackCardPress p) {
+    ActorId? actor(SlackUserId user) =>
+        _actor(p.workspace, p.enterprise, SlackUserMember(user));
+    if ((
+          _SlackPlace.of(p.channel, thread: p.threadTs),
+          EventKey.parse(
+            'press:${SlackIdSegment.ofTs(p.cardTs)}'
+            '/${SlackIdSegment.ofTs(p.actionTs)}'
+            '/${SlackIdSegment.ofUser(p.user)}',
+          ),
+          actor(p.user),
+          ServerAssignedMessageId.parse('${p.cardTs}'),
+        )
+        case (final place?, final key?, final from?, final card?)) {
+      return ShownMessageJudged(
+        addressInExternalSystem: place.address,
+        containingAddress: place.containing,
+        addressedTo: switch (p.cardAuthor) {
+          final bot? => actor(bot),
+          null => null,
         },
-        relay.SlackMalformed() => const Unreadable(),
-        relay.SlackDeliveredInteraction() ||
-        relay.SlackHandshake() ||
-        relay.SlackNotCovered() => const NothingToAdmit(),
-      });
+        postEndpoint: place.posts,
+        from: from,
+        key: key,
+        to: card,
+        button: p.button.button,
+        approvalCardSecretSha256: p.secretSha256,
+      );
+    }
+    return null;
+  }
 
-  /// What [event] says was said; null when it is nothing to admit, which an
-  /// id too long for the vocabulary makes it too.
-  static MessageSaid? _said(relay.SlackEvent event) => switch (event) {
-    relay.SlackMessage(mention: false) => _messageSaid(event),
-    relay.SlackMessage() ||
-    relay.SlackReactionAdded() ||
-    relay.SlackReactionRemoved() ||
-    relay.SlackMessageEdited() ||
-    relay.SlackMessageDeleted() ||
-    relay.SlackCommand() => null,
-  };
-
+  /// What [m] says was said; null when it is nothing to admit.
   static MessageSaid? _messageSaid(relay.SlackMessage m) {
     final bot = m.deliveredForUser;
-    final addressedTo = bot == null ? null : _actor(m, SlackUserMember(bot));
+    final addressedTo = bot == null ? null : _actorIn(m, SlackUserMember(bot));
     if (bot != null && addressedTo == null) return null;
     final sender = _senderNotOurs(m);
     final ts = m.eventTs;
@@ -91,9 +117,9 @@ final class SlackEventTranslator implements TranslatesRelayedEvents {
     final text = _withoutMentionOf(bot, m.text ?? '');
     if (text.isEmpty) return null;
     if ((
-          _SlackPlace.of(m),
+          _SlackPlace.ofMessage(m),
           EventKey.parse('message:${SlackIdSegment.ofTs(ts)}'),
-          _actor(m, sender),
+          _actorIn(m, sender),
           slackSourceMessageId(m.channel, ts),
         )
         case (final place?, final key?, final author?, final source?)) {
@@ -212,16 +238,19 @@ final class SlackEventTranslator implements TranslatesRelayedEvents {
     relay.SlackMessageSubtype.unnamed => false,
   };
 
-  /// [member] in [event]'s workspace, or its Enterprise Grid org when it has
-  /// one; null when the actor id grammar refuses it.
-  static ActorId? _actor(relay.SlackEvent event, SlackMember member) =>
-      switch (event.enterprise) {
-        final org? => SlackActorId.forGrid(enterpriseId: org, member: member),
-        null => SlackActorId.forWorkspace(
-          workspaceId: event.workspace,
-          member: member,
-        ),
-      };
+  static ActorId? _actorIn(relay.SlackEvent event, SlackMember member) =>
+      _actor(event.workspace, event.enterprise, member);
+
+  /// [member] in [workspace], or its Enterprise Grid org when it has one;
+  /// null when the actor id grammar refuses it.
+  static ActorId? _actor(
+    SlackWorkspaceId workspace,
+    SlackEnterpriseId? enterprise,
+    SlackMember member,
+  ) => switch (enterprise) {
+    final org? => SlackActorId.forGrid(enterpriseId: org, member: member),
+    null => SlackActorId.forWorkspace(workspaceId: workspace, member: member),
+  };
 
   /// [text] without [bot]'s mention at its start. Anyone else's mention
   /// stays: it says who the message is for.
@@ -244,26 +273,29 @@ final class _SlackPlace {
   final AddressInExternalSystem? containing;
   final PostEndpoint posts;
 
-  /// A DM with one person, the app's Messages tab included, is one address;
-  /// anywhere else, a group DM included, each thread is one, inside its
-  /// channel. Null when the address grammar refuses an address.
-  static _SlackPlace? of(relay.SlackMessage m) {
-    final channelSegment = SlackIdSegment.ofChannel(m.channel);
-    final channel = _address([channelSegment]);
-    if (channel == null) return null;
-    if (m.channelType
-        case relay.SlackChannelType.im || relay.SlackChannelType.appHome) {
-      return _SlackPlace(channel, null, slackPostEndpoint(m.channel));
-    }
-    return switch (_address([
-      channelSegment,
-      SlackIdSegment.ofTs(m.threadTs),
-    ])) {
-      final thread? => _SlackPlace(
-        thread,
-        channel,
-        slackPostEndpoint(m.channel, thread: m.threadTs),
-      ),
+  /// A DM with one person, the app's Messages tab included, is one address,
+  /// whatever thread [m] is in; anywhere else, a group DM included, each
+  /// thread is one, inside its channel.
+  static _SlackPlace? ofMessage(relay.SlackMessage m) =>
+      switch (m.channelType) {
+        relay.SlackChannelType.im ||
+        relay.SlackChannelType.appHome => of(m.channel, thread: null),
+        relay.SlackChannelType.channel ||
+        relay.SlackChannelType.group ||
+        relay.SlackChannelType.mpim ||
+        null => of(m.channel, thread: m.threadTs),
+      };
+
+  /// [thread] in [channel], or [channel] itself, a DM, with no [thread].
+  /// Null when the address grammar refuses an address.
+  static _SlackPlace? of(SlackChannelId channel, {required SlackTs? thread}) {
+    final channelSegment = SlackIdSegment.ofChannel(channel);
+    final channelAddress = _address([channelSegment]);
+    if (channelAddress == null) return null;
+    final posts = slackPostEndpoint(channel, thread: thread);
+    if (thread == null) return _SlackPlace(channelAddress, null, posts);
+    return switch (_address([channelSegment, SlackIdSegment.ofTs(thread)])) {
+      final address? => _SlackPlace(address, channelAddress, posts),
       null => null,
     };
   }

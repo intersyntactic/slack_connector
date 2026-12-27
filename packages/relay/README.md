@@ -7,13 +7,13 @@ translator that says what each one is.
 Slack's Event Subscriptions, Slash Commands and Interactivity all post to
 one URL. A
 `RelayServer` from is_relay takes each delivery and runs
-`SlackDeliveryCheck` on it. Every authentic delivery is recorded in the
-logbook as a `slack-event` entry, and only then is Slack answered. The
-logbook is the relay's only way out. The entry holds the delivery's bytes as
-they came and, ahead of them, what `SlackEventTranslator` says the delivery
-is. The docking station reads only that, never the bytes. The translator
-reads one delivery at a time and remembers nothing, so the relay never reads
-the logbook.
+`SlackDeliveryCheck` on it. Every authentic delivery is
+first cut down to a `SlackProjection`, the fields the translator reads, and
+Slack's bytes are kept nowhere. What `SlackEventTranslator` says it is goes
+in the logbook as a `slack-event` entry, and only then is Slack answered. A
+delivery with nothing to admit writes no entry. The logbook is the relay's
+only way out. The translator reads one delivery at a time and remembers
+nothing, so the relay never reads the logbook.
 
 ## Running it
 
@@ -33,7 +33,7 @@ proxy must, and it must log neither headers nor bodies. The logbook writer's
 sender table must let the relay's user send `slack-event`, or every
 delivery is answered 503.
 
-`RAW_DELIVERIES_ROOT` is where the bytes of each delivery are kept, under
+`RAW_DELIVERIES_ROOT` is where each delivery's projection is kept, under
 their sha256 in a folder for each UTC day, for 30 days. It must be an
 absolute path to a folder that exists, belongs to the relay's user and is
 open to no one else (0700), outside the logbook and its backups, and holds
@@ -62,7 +62,8 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
 
 ## What is here
 
-- `SlackDeliveryCheck`, which implements is_relay's `ChecksDeliveries`.
+- `SlackDeliveryCheck`, which implements is_relay's
+  `ChecksAndProjectsDeliveries`.
   - **On the headers**, before any of the body is read, it refuses a
     missing or stale `X-Slack-Request-Timestamp` (more than 5 minutes off
     either way) and a missing `v0=` signature. `Content-Type` decides
@@ -72,22 +73,32 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
     constant time, then refuses 403 a delivery from any workspace but the
     relay's one, `SLACK_TEAM_ID`. Signed
     bytes that are no Slack delivery are refused 400.
-  - **What gets recorded:** everything else, including event types no
-    `SlackEvent` covers, slash commands, interactions, and
-    `url_verification`, which is answered with its challenge once it is
-    recorded. Everything else is answered with an empty 200, which is the
-    acknowledgement an interaction needs within 3 seconds.
+  - **What gets recorded:** a message, or a press on an approval card. Any
+    other delivery is recorded as nothing read, holding nothing of it, and
+    answered with an empty 200, which is the acknowledgement an interaction
+    needs within 3 seconds; `url_verification` is answered with its
+    challenge. A press on a card's button with no well-formed secret is
+    refused 400, so Slack shows the person it failed, and logged without
+    the value.
   - **What it doesn't do:** filter by event type or remember what it has
     seen. The docking station takes each event key once.
-- `readSlackDelivery` / `slackRecordedEvent` / `slackRecordedInteraction`:
-  the pure parse of one delivery's bytes. No signature, no content type:
+- `SlackProjection` (sealed; `SlackProjectedMessage`, `SlackCardPress`,
+  `SlackNothingRead`): all the relay keeps of a delivery. An approval card's
+  buttons carry secrets, and whoever reads one could approve with it. A
+  press brings its button's back, and Slack may send the whole card again,
+  in a press or as the bot's own message. So a press keeps only the secret's
+  sha256, which `readSlackDelivery` makes before any type holds it, and a
+  message keeps its text and never its blocks.
+- `readSlackDelivery`: the pure parse of one delivery's bytes. No signature, no content type:
   the shape is sniffed, JSON if it starts with `{`, a form otherwise, which
   is a slash command's fields or an interaction's one `payload` field of
   JSON. It never throws. A lone surrogate, a noncharacter or a byte that
   isn't UTF-8 is read as U+FFFD, so a message holding one is still said.
 - `SlackEventTranslator`: a message from anyone but our own bot is said, at
   its thread's address, for the agent when it is in a DM or mentions the
-  bot. Everything else is nothing to admit.
+  bot. A press on an approval card's Approve or Refuse is a
+  `ShownMessageJudged`, at the address messages in the card's conversation
+  name. Everything else is nothing to admit.
 - `SlackInteraction` (sealed; `SlackMessageShortcut`, `SlackBlockActions`):
   a message shortcut chosen, or an element in a message's blocks used, such
   as an option picked from a select (`SlackBlockAction`: `SlackOptionChosen`,
@@ -114,9 +125,9 @@ is_relay's DESIGN.md asks each source to answer these for itself. Slack's
 behaviour is from its docs (Events API, Slash Commands, Handling user
 interaction), read on 2026-12-03.
 
-1. **The check.** `SlackDeliveryCheck` is a `ChecksDeliveries`: it records
-   the body as Slack signed it and projects nothing, so the bytes a
-   translator reads are the bytes the signature covered.
+1. **The check.** `SlackDeliveryCheck` is a `ChecksAndProjectsDeliveries`:
+   it projects from the bytes the signature covered, and has no way to
+   record those bytes themselves.
 2. **The budget.** `slackRelayBudget` is 2.5 s. Slack wants a 2xx within
    3 s for an event, a slash command and an interaction alike; the other
    0.5 s is for the write and the answer to leave.
@@ -159,7 +170,8 @@ interaction), read on 2026-12-03.
    Slack's own id for it, `message:<ts>`, within an address that always
    names the channel, never by the delivery. A retry or a replayed body
    carries the same ids, so it gets the same key and is decided once, even
-   if its headers or when it was received differ. Everything else, reactions
+   if its headers or when it was received differ. A press is keyed by its
+   card, its `action_ts` and who pressed. Everything else, reactions
    and an `app_mention`'s twin included, is nothing to admit, so it has no
    key.
 8. **Configuration fails closed, by not starting.** Without a signing

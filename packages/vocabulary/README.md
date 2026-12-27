@@ -14,6 +14,12 @@ What Slack's relay and posting must agree on:
   with link previews off or on. Each allows at most
   `slackMaxMessagesPerPost` (10) messages of `slackMaxTextLength` (4,000)
   code units of escaped text, and reads Slack's answer by one rule.
+- `SlackApprovalCardShape`: the shapes of an approval card, in a thread or a
+  DM, also signed off as data, and `SlackCardButton`, what its Approve and
+  Refuse are called in a press. To keep Slack from showing `<!date^…>`,
+  `:emoji:` or `&lt;` as something else, the shape puts a zero-width space
+  after each such character. The person sees the text as written, but text
+  copied off a card holds those spaces too.
 - `slackSourceMessageId`: the id a message there has.
 
 It is part of

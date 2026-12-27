@@ -18,6 +18,7 @@ import 'package:is_relay/is_relay.dart';
 
 import 'slack_delivery.dart';
 import 'slack_event_translator.dart';
+import 'slack_projection.dart';
 
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
@@ -52,7 +53,7 @@ RelayServer<SlackSignedHeaders> slackRelayServer({
   required LogbookSocket logbook,
   required KeepsRawDeliveries rawDeliveries,
   void Function(String line) log = writeLineToStderr,
-}) => RelayServer(
+}) => RelayServer.projecting(
   check: check,
   translator: const SlackEventTranslator(),
   logbook: logbook,
@@ -147,7 +148,8 @@ final class SlackSignedHeaders {
   final String _signature;
 }
 
-final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
+final class SlackDeliveryCheck
+    implements ChecksAndProjectsDeliveries<SlackSignedHeaders> {
   SlackDeliveryCheck({
     required this.secret,
     required this.workspace,
@@ -210,25 +212,32 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
   }
 
   @override
-  BodyVerdict checkBody(SlackSignedHeaders vouched, Uint8List body) {
+  ProjectedVerdict checkBody(SlackSignedHeaders vouched, Uint8List body) {
     final expected = secret.sign(vouched._timestamp, body);
     if (!constantTimeEquals(expected, vouched._signature)) {
       return const Refuse(RefusalStatus.unauthorized, 'signature mismatch');
     }
-    // Authentic from here: the workspace, then record.
+    // Authentic from here: the workspace, then a projection of what is read.
     final SlackWorkspaceId from;
+    final SlackProjecting projecting;
     switch (readSlackDelivery(body)) {
       case SlackHandshake(:final challenge):
         // No team on the handshake: the app may be installed nowhere yet.
-        return Record(response: JsonObject.of({'challenge': challenge}));
+        return RecordProjection(
+          const SlackNothingRead().toJson(),
+          response: JsonObject.of({'challenge': challenge}),
+        );
       case SlackMalformed(:final reason):
         return Refuse(RefusalStatus.badRequest, reason);
       case SlackNotCovered(workspace: final w):
         from = w;
+        projecting = const SlackProjected(SlackNothingRead());
       case SlackDeliveredEvent(:final event):
         from = event.workspace;
+        projecting = projectSlackEvent(event);
       case SlackDeliveredInteraction(:final interaction):
         from = interaction.workspace;
+        projecting = projectSlackInteraction(interaction);
     }
     if (from != workspace) {
       return const Refuse(
@@ -236,6 +245,15 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
         'not the relay\'s workspace',
       );
     }
-    return const Record();
+    return switch (projecting) {
+      SlackProjected(:final projection) => RecordProjection(
+        projection.toJson(),
+      ),
+      // Slack shows the presser that it failed.
+      SlackCardPressUnusable(:final reason) => Refuse(
+        RefusalStatus.badRequest,
+        reason,
+      ),
+    };
   }
 }

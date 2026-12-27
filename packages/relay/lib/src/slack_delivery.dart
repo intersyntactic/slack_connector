@@ -1,6 +1,5 @@
-/// Reading one Slack delivery's bytes, once its signature has been checked
-/// or once it has come back out of the logbook. Pure: no signature, no
-/// clock, no wake set, and no knowledge of how the bytes were stored.
+/// Reading one Slack delivery's bytes, once its signature has been checked.
+/// Pure: no signature, no clock and no wake set.
 ///
 /// The bytes carry no content type, so the shape is sniffed: a body whose
 /// first non-space byte is `{` is JSON (Events API), anything else is a
@@ -19,6 +18,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecret;
 
 import 'slack_event.dart';
 
@@ -142,28 +143,6 @@ SlackDelivery _typed(JsonObject payload) {
     ),
   };
 }
-
-/// The interaction in [bytes], or null for anything else: the same parse
-/// the gate runs, for a consumer reading recorded deliveries back.
-SlackInteraction? slackRecordedInteraction(Uint8List bytes) =>
-    switch (readSlackDelivery(bytes)) {
-      SlackDeliveredInteraction(:final interaction) => interaction,
-      SlackDeliveredEvent() ||
-      SlackHandshake() ||
-      SlackNotCovered() ||
-      SlackMalformed() => null,
-    };
-
-/// The event or command in [bytes], or null for anything else. For a
-/// consumer reading recorded deliveries back: the same parse the gate runs.
-SlackEvent? slackRecordedEvent(Uint8List bytes) =>
-    switch (readSlackDelivery(bytes)) {
-      SlackDeliveredEvent(:final event) => event,
-      SlackDeliveredInteraction() ||
-      SlackHandshake() ||
-      SlackNotCovered() ||
-      SlackMalformed() => null,
-    };
 
 /// The payload shapes a [SlackEvent] can be read from.
 enum _PayloadType {
@@ -377,7 +356,6 @@ SlackDelivery _event(
           ? null
           : SlackMessageSubtype.parse(wireSubtype),
       rawThreadTs: threadTs,
-      rawEvent: event,
     ),
   );
 }
@@ -430,7 +408,6 @@ SlackDelivery _edited(
       previousText: event
           .objectOrNull('previous_message')
           ?.stringOrNull('text'),
-      rawEvent: event,
     ),
   );
 }
@@ -469,7 +446,6 @@ SlackDelivery _deleted(
       },
       previousText: previous?.stringOrNull('text'),
       channelType: _channelTypeOf(event),
-      rawEvent: event,
     ),
   );
 }
@@ -526,7 +502,6 @@ SlackDelivery _reaction(
             reaction: reaction,
             targetTs: targetTs,
             eventTs: eventTs,
-            rawEvent: event,
           )
         : SlackReactionRemoved(
             workspace: team,
@@ -537,7 +512,6 @@ SlackDelivery _reaction(
             reaction: reaction,
             targetTs: targetTs,
             eventTs: eventTs,
-            rawEvent: event,
           ),
   );
 }
@@ -711,9 +685,14 @@ SlackDelivery _blockActions(
         SlackTs.parse,
       ),
       isEphemeral: container.booleanOrNull('is_ephemeral') ?? false,
-      threadTs: message == null
+      threadTs:
+          (message == null
+              ? null
+              : _parsed(message.valueOrNull('thread_ts'), SlackTs.parse)) ??
+          _parsed(container.valueOrNull('thread_ts'), SlackTs.parse),
+      messageAuthor: message == null
           ? null
-          : _parsed(message.valueOrNull('thread_ts'), SlackTs.parse),
+          : _parsed(message.valueOrNull('user'), SlackUserId.parse),
       responseUrl: responseUrl.url,
     ),
   );
@@ -799,7 +778,10 @@ SlackBlockAction? _blockActionOf(
         actionId: actionId,
         blockId: blockId,
         actionTs: actionTs,
-        value: action.stringOrNull('value'),
+        cardSecretSha256: switch (action.stringOrNull('value')) {
+          final value? => ApprovalCardSecret.parse(value)?.sha256,
+          null => null,
+        },
       );
     case _CoveredElement.staticSelect ||
         _CoveredElement.externalSelect ||
