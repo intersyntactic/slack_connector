@@ -17,11 +17,8 @@ const team = 'T123';
 final now = DateTime.utc(2026, 11, 24, 12);
 final ts = '${now.millisecondsSinceEpoch ~/ 1000}';
 
-SlackDeliveryCheck check({Set<String> workspaces = const {team}}) =>
-    SlackDeliveryCheck(
-      secret: secret,
-      workspaces: SlackWorkspaces.of(workspaces.map(workspaceId))!,
-    );
+SlackDeliveryCheck check() =>
+    SlackDeliveryCheck(secret: secret, workspace: workspaceId(team));
 
 Uint8List json(Map<String, Object?> payload) =>
     utf8.encode(jsonEncode(payload));
@@ -152,7 +149,7 @@ void main() {
   });
 
   group('body', () {
-    test('an event from an allowed workspace is recorded', () {
+    test('an event from the workspace is recorded', () {
       expect(verdict(mention()), isA<Record>());
     });
 
@@ -183,35 +180,9 @@ void main() {
       expect(c.checkBody(vouched, body), isA<Record>());
     });
 
-    test('a workspace not allowed is refused 403', () {
+    test('an event from any other workspace is refused 403', () {
       expect(
         verdict(mention(workspace: 'T999')),
-        refused(RefusalStatus.forbidden),
-      );
-    });
-
-    test('there is no empty allowlist to take any workspace', () {
-      expect(SlackWorkspaces.of(const []), isNull);
-      expect(SlackWorkspaces.parse(''), isNull);
-      expect(SlackWorkspaces.parse(' , ,'), isNull);
-    });
-
-    test('a list of workspaces parses, blanks and spaces aside', () {
-      final w = SlackWorkspaces.parse(' T1, ,T2 ')!;
-      expect(w.contains(workspaceId('T1')), isTrue);
-      expect(w.contains(workspaceId('T2')), isTrue);
-      expect(w.contains(workspaceId('T3')), isFalse);
-    });
-
-    test('changing the list after the check is built changes nothing', () {
-      final ids = {team};
-      final c = check(workspaces: ids);
-      ids
-        ..clear()
-        ..add('T999');
-      expect(verdict(mention(), using: c), isA<Record>());
-      expect(
-        verdict(mention(workspace: 'T999'), using: c),
         refused(RefusalStatus.forbidden),
       );
     });
@@ -229,7 +200,7 @@ void main() {
       );
     });
 
-    test('but not from a workspace not allowed', () {
+    test('but not from another workspace', () {
       expect(
         verdict(
           json({
@@ -276,7 +247,7 @@ void main() {
       );
     });
 
-    test('but not from a workspace not allowed', () {
+    test('but not from another workspace', () {
       expect(
         verdict(
           shortcut('T999'),

@@ -16,6 +16,13 @@
   for a while. The `slack_relay` program opens it at `RAW_DELIVERIES_ROOT`,
   a folder that must exist, be the relay's user's and be open to no one
   else, outside the logbook and its backups.
+- **Breaking: one workspace.** `SlackWorkspaces` is gone, and
+  `SlackDeliveryCheck` takes `workspace`, one `SlackWorkspaceId`; a delivery
+  from any other is refused 403. `slack_relay` reads `SLACK_TEAM_ID` (was
+  `SLACK_TEAM_IDS`) and exits 78 unless it holds exactly one id. A post goes
+  out with one workspace's bot token and its endpoint names no workspace, so
+  a relay that took several could post one workspace's conversation with
+  another's token.
 - **Breaking:** no longer re-exports is_slack_vocabulary. Import
   `package:is_slack_vocabulary/is_slack_vocabulary.dart` for the Slack ids.
 

@@ -22,7 +22,7 @@ deployment uses (the logbook's write socket on that box, and a port other
 than the default 8086, which is taken there):
 
 ```sh
-SLACK_SIGNING_SECRET=... SLACK_TEAM_IDS=T0123 \
+SLACK_SIGNING_SECRET=... SLACK_TEAM_ID=T0123 \
 LOGBOOK_SOCKET=/run/intersyntactic-logbook/logbook.sock PORT=8091 \
 RAW_DELIVERIES_ROOT=/var/lib/slack-relay/raw-deliveries \
 dart run is_slack_relay:slack_relay
@@ -48,7 +48,7 @@ Or build one yourself:
 final relay = slackRelayServer(
   check: SlackDeliveryCheck(
     secret: SlackSigningSecret.parse(secretFromEnv)!,
-    workspaces: SlackWorkspaces.parse('T0123')!, // never empty
+    workspace: SlackWorkspaceId.parse('T0123')!, // the one workspace
   ),
   logbook: LogbookSocket.parse(socketFromEnv)!,
   // A 0700 folder of the relay's own; null when it isn't one.
@@ -66,7 +66,8 @@ await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
     nothing: it is outside the signature, and the parse reads the shape
     from the signed bytes.
   - **On the body**, it compares the HMAC over `v0:<timestamp>:<body>` in
-    constant time, then checks the workspace against the allowlist. Signed
+    constant time, then refuses 403 a delivery from any workspace but the
+    relay's one, `SLACK_TEAM_ID`. Signed
     bytes that are no Slack delivery are refused 400.
   - **What gets recorded:** everything else, including event types no
     `SlackEvent` covers, slash commands, interactions, and
@@ -136,7 +137,7 @@ interaction), read on 2026-12-03.
    bytes stay over the cap, so a retry could only be refused again. Every
    other refusal leaves Slack free to retry. A 401, 400 or 403 for a
    delivery Slack really sent means our secret, clock, parse or
-   `SLACK_TEAM_IDS` is wrong, and a retry that lands after the fix (and a
+   `SLACK_TEAM_ID` is wrong, and a retry that lands after the fix (and a
    restart) is recorded. `slackRelayServer`, which the bin uses, passes
    `slackRefusalHeaders` to is_relay's `refusalHeaders`.
 5. **What the signature covers.** The HMAC-SHA256 is over
@@ -159,9 +160,11 @@ interaction), read on 2026-12-03.
    and an `app_mention`'s twin included, is nothing to admit, so it has no
    key.
 8. **Configuration fails closed, by not starting.** Without a signing
-   secret, a workspace on the allowlist, or the logbook's socket,
+   secret, one workspace id, or the logbook's socket,
    `bin/slack_relay.dart` exits with status 78 before it listens. There is
-   no "any workspace" and no empty secret to fall back to. While it is
+   no "any workspace", no list of several (a post goes out with one
+   workspace's bot token, and its endpoint names no workspace), and no
+   empty secret to fall back to. While it is
    down, Slack's events are retried as in point 4 and its commands and
    interactions fail.
 

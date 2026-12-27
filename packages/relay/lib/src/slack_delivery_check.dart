@@ -32,7 +32,7 @@ const slackRelayBudget = Duration(milliseconds: 2500);
 /// `x-slack-no-retry: 1` on a 413 only: bytes over the cap stay over it, so
 /// a retry can only be refused again. Every other refusal Slack may retry. A
 /// 401, 400 or 403 for a delivery Slack really sent means our secret, clock,
-/// parse or `SLACK_TEAM_IDS` is wrong, and a retry after the fix records it.
+/// parse or `SLACK_TEAM_ID` is wrong, and a retry after the fix records it.
 final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
     Map.unmodifiable({
       FinalRefusalStatus.payloadTooLarge: List<ResponseHeader>.unmodifiable([
@@ -147,40 +147,19 @@ final class SlackSignedHeaders {
   final String _signature;
 }
 
-/// The workspaces (team ids) deliveries are taken from. Never empty: there is
-/// no "any workspace", so a relay can't be built that takes every workspace
-/// the app is installed in.
-final class SlackWorkspaces {
-  const SlackWorkspaces._(this._ids);
-
-  /// [ids], or null when there are none.
-  static SlackWorkspaces? of(Iterable<SlackWorkspaceId> ids) {
-    final kept = Set<SlackWorkspaceId>.unmodifiable(ids);
-    return kept.isEmpty ? null : SlackWorkspaces._(kept);
-  }
-
-  /// A comma-separated list, as `SLACK_TEAM_IDS` holds it, blanks and
-  /// spaces aside; null when none is left.
-  static SlackWorkspaces? parse(String commaSeparated) => of([
-    for (final part in commaSeparated.split(','))
-      ?SlackWorkspaceId.parse(part.trim()),
-  ]);
-
-  final Set<SlackWorkspaceId> _ids;
-
-  bool contains(SlackWorkspaceId workspace) => _ids.contains(workspace);
-}
-
 final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
   SlackDeliveryCheck({
     required this.secret,
-    required this.workspaces,
+    required this.workspace,
     this.maxTimestampSkew = const Duration(minutes: 5),
   });
 
   final SlackSigningSecret secret;
 
-  final SlackWorkspaces workspaces;
+  /// The one workspace (team id) deliveries are taken from. One, not a
+  /// list: a post goes out with one workspace's bot token, and its endpoint
+  /// names a channel but no workspace.
+  final SlackWorkspaceId workspace;
 
   /// How far the signed timestamp may be from now, either way. Slack's
   /// docs say 5 minutes; it bounds how long a captured delivery can be
@@ -237,7 +216,7 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
       return const Refuse(RefusalStatus.unauthorized, 'signature mismatch');
     }
     // Authentic from here: the workspace, then record.
-    final SlackWorkspaceId workspace;
+    final SlackWorkspaceId from;
     switch (readSlackDelivery(body)) {
       case SlackHandshake(:final challenge):
         // No team on the handshake: the app may be installed nowhere yet.
@@ -245,14 +224,17 @@ final class SlackDeliveryCheck implements ChecksDeliveries<SlackSignedHeaders> {
       case SlackMalformed(:final reason):
         return Refuse(RefusalStatus.badRequest, reason);
       case SlackNotCovered(workspace: final w):
-        workspace = w;
+        from = w;
       case SlackDeliveredEvent(:final event):
-        workspace = event.workspace;
+        from = event.workspace;
       case SlackDeliveredInteraction(:final interaction):
-        workspace = interaction.workspace;
+        from = interaction.workspace;
     }
-    if (!workspaces.contains(workspace)) {
-      return const Refuse(RefusalStatus.forbidden, 'workspace not allowed');
+    if (from != workspace) {
+      return const Refuse(
+        RefusalStatus.forbidden,
+        'not the relay\'s workspace',
+      );
     }
     return const Record();
   }

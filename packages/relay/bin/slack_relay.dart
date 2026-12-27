@@ -5,7 +5,7 @@
 /// and must log neither headers nor bodies.
 ///
 ///   SLACK_SIGNING_SECRET=...  the app's signing secret
-///   SLACK_TEAM_IDS=T1,T2      the workspaces taken from
+///   SLACK_TEAM_ID=T1          the one workspace taken from
 ///   LOGBOOK_SOCKET=/path      the logbook writer's socket, an absolute path;
 ///                             its sender table must let this user send
 ///                             `slack-event`
@@ -27,6 +27,7 @@ import 'dart:io';
 
 import 'package:is_relay/is_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
+import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
 Future<void> main() async {
   final env = Platform.environment;
@@ -37,8 +38,14 @@ Future<void> main() async {
 
   final secret = SlackSigningSecret.parse(env['SLACK_SIGNING_SECRET'] ?? '');
   if (secret == null) return abort('SLACK_SIGNING_SECRET is not set');
-  final workspaces = SlackWorkspaces.parse(env['SLACK_TEAM_IDS'] ?? '');
-  if (workspaces == null) return abort('SLACK_TEAM_IDS names no workspace');
+  final rawWorkspace = env['SLACK_TEAM_ID'] ?? '';
+  // A comma or space means a list: one relay takes one workspace.
+  final workspace = rawWorkspace.contains(RegExp(r'[,\s]'))
+      ? null
+      : SlackWorkspaceId.parse(rawWorkspace);
+  if (workspace == null) {
+    return abort('SLACK_TEAM_ID is not one workspace id');
+  }
   final logbook = LogbookSocket.parse(env['LOGBOOK_SOCKET'] ?? '');
   if (logbook == null) return abort('LOGBOOK_SOCKET is not an absolute path');
   final rawRoot = env['RAW_DELIVERIES_ROOT'] ?? '';
@@ -63,7 +70,7 @@ Future<void> main() async {
   if (address == null) return abort('HOST "$rawHost" is not an IP address');
 
   final relay = slackRelayServer(
-    check: SlackDeliveryCheck(secret: secret, workspaces: workspaces),
+    check: SlackDeliveryCheck(secret: secret, workspace: workspace),
     logbook: logbook,
     rawDeliveries: rawDeliveries,
   );
