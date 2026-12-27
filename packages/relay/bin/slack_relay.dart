@@ -10,9 +10,12 @@
 ///                             its sender table must let this user send
 ///                             `slack-event`
 ///   RAW_DELIVERIES_ROOT=/path the folder the bytes of each delivery are kept
-///                             in for a while; it must exist, be this user's
-///                             and open to no one else (0700), outside the
-///                             logbook and its backups
+///                             in for a while, an absolute path; it must
+///                             exist, be this user's and open to no one else
+///                             (0700), outside the logbook and its backups,
+///                             and hold nothing else: the relay deletes
+///                             anything in it that isn't one of its day
+///                             folders
 ///   PORT=8086                 optional; 8086 when unset
 ///   HOST=127.0.0.1            optional; loopback, for a proxy on this machine
 ///
@@ -38,9 +41,11 @@ Future<void> main() async {
   if (workspaces == null) return abort('SLACK_TEAM_IDS names no workspace');
   final logbook = LogbookSocket.parse(env['LOGBOOK_SOCKET'] ?? '');
   if (logbook == null) return abort('LOGBOOK_SOCKET is not an absolute path');
-  final rawDeliveries = RawDeliveriesInDayFolders.open(
-    Directory(env['RAW_DELIVERIES_ROOT'] ?? ''),
-  );
+  final rawRoot = env['RAW_DELIVERIES_ROOT'] ?? '';
+  if (!rawRoot.startsWith('/')) {
+    return abort('RAW_DELIVERIES_ROOT is not an absolute path');
+  }
+  final rawDeliveries = RawDeliveriesInDayFolders.open(Directory(rawRoot));
   if (rawDeliveries == null) {
     return abort(
       'RAW_DELIVERIES_ROOT is not an existing folder open only to this user',

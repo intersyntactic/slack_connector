@@ -24,6 +24,7 @@ than the default 8086, which is taken there):
 ```sh
 SLACK_SIGNING_SECRET=... SLACK_TEAM_IDS=T0123 \
 LOGBOOK_SOCKET=/run/intersyntactic-logbook/logbook.sock PORT=8091 \
+RAW_DELIVERIES_ROOT=/var/lib/slack-relay/raw-deliveries \
 dart run is_slack_relay:slack_relay
 ```
 
@@ -31,6 +32,13 @@ Run it behind a TLS proxy. dart:io doesn't time out header reads, so the
 proxy must, and it must log neither headers nor bodies. The logbook writer's
 sender table must let the relay's user send `slack-event`, or every
 delivery is answered 503.
+
+`RAW_DELIVERIES_ROOT` is where the bytes of each delivery are kept, under
+their sha256 in a folder for each UTC day, for 30 days. It must be an
+absolute path to a folder that exists, belongs to the relay's user and is
+open to no one else (0700), outside the logbook and its backups. **Give it
+a folder of its own:** on start and each new day the relay deletes
+everything in it that isn't one of its day folders.
 
 Or build one yourself:
 
@@ -43,6 +51,8 @@ final relay = slackRelayServer(
     workspaces: SlackWorkspaces.parse('T0123')!, // never empty
   ),
   logbook: LogbookSocket.parse(socketFromEnv)!,
+  // A 0700 folder of the relay's own; null when it isn't one.
+  rawDeliveries: RawDeliveriesInDayFolders.open(Directory(rawRootFromEnv))!,
 );
 await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
 ```
