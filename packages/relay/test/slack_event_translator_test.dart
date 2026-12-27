@@ -407,19 +407,21 @@ void main() {
     const cardTs = '1800000009.000900';
     const threadTs = '1800000001.000100';
 
-    /// Slack's payload for a press on [button] of a card in [inChannel], and
-    /// in [thread] when there is one.
+    /// Slack's payload for a press on [button] of a card in [inChannel] whose
+    /// buttons are the block [blockId]. The message names its thread only
+    /// when given [namedByMessage], since Slack doesn't say it does.
     Uint8List press(
       SlackCardButton button, {
       String inChannel = channel,
-      String? thread = threadTs,
+      String blockId = threadTs,
+      String? namedByMessage,
       Object? value,
       Map<String, Object?> also = const {},
     }) {
       Map<String, Object?> sent(SlackCardButton b) => {
         'type': 'button',
         'action_id': '${b.actionId}',
-        'block_id': 'b1',
+        'block_id': blockId,
         'value': b == SlackCardButton.approve ? approve.hex : refuse.hex,
       };
       final payload = {
@@ -434,7 +436,7 @@ void main() {
         },
         'message': {
           'ts': cardTs,
-          'thread_ts': ?thread,
+          'thread_ts': ?namedByMessage,
           'user': ourBot,
           'blocks': [
             {
@@ -515,13 +517,22 @@ void main() {
         ),
         (
           'a DM',
-          press(SlackCardButton.approve, inChannel: 'D0ADA', thread: null),
+          press(
+            SlackCardButton.approve,
+            inChannel: 'D0ADA',
+            blockId: slackCardBlockIdInDm,
+          ),
           saidIn('D0ADA', 'im'),
         ),
         (
           // Slack gives a message with replies its own ts as its thread.
           'a DM where someone replied under the card',
-          press(SlackCardButton.approve, inChannel: 'D0ADA', thread: cardTs),
+          press(
+            SlackCardButton.approve,
+            inChannel: 'D0ADA',
+            blockId: slackCardBlockIdInDm,
+            namedByMessage: cardTs,
+          ),
           saidIn('D0ADA', 'im', thread: cardTs),
         ),
       ]) {
@@ -542,25 +553,24 @@ void main() {
       expect(compareEventIdentities(of(bytes), of(bytes)), isEmpty);
     });
 
-    test(
-      'with no well-formed secret, or beside other actions, is unusable',
-      () {
-        SlackProjecting projecting(List<int> bytes) =>
-            switch (readSlackDelivery(Uint8List.fromList(bytes))) {
-              SlackDeliveredInteraction(:final interaction) =>
-                projectSlackInteraction(interaction),
-              final other => fail('not an interaction: $other'),
-            };
-        for (final bytes in [
-          press(SlackCardButton.approve, value: 'yes'),
-          press(SlackCardButton.approve, value: 'A1' * 32),
-          press(SlackCardButton.approve, also: {'type': 'datepicker'}),
-          press(SlackCardButton.approve, also: {'action_ts': ''}),
-        ]) {
-          expect(projecting(bytes), isA<SlackCardPressUnusable>());
-        }
-      },
-    );
+    test('with no well-formed secret, or naming no thread, is unusable', () {
+      SlackProjecting projecting(List<int> bytes) =>
+          switch (readSlackDelivery(Uint8List.fromList(bytes))) {
+            SlackDeliveredInteraction(:final interaction) =>
+              projectSlackInteraction(interaction),
+            final other => fail('not an interaction: $other'),
+          };
+      for (final bytes in [
+        press(SlackCardButton.approve, value: 'yes'),
+        press(SlackCardButton.approve, value: 'A1' * 32),
+        press(SlackCardButton.approve, also: {'type': 'datepicker'}),
+        press(SlackCardButton.approve, also: {'action_ts': ''}),
+        // A block_id Slack made up: the press names no thread.
+        press(SlackCardButton.approve, blockId: 'Vu3x'),
+      ]) {
+        expect(projecting(bytes), isA<SlackCardPressUnusable>());
+      }
+    });
 
     test('on any other button is nothing to admit', () {
       expect(

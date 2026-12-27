@@ -74,6 +74,15 @@ SlackProjecting projectSlackInteraction(SlackInteraction interaction) {
           'a card press with no well-formed secret',
         );
       }
+      final inDm = '${action.blockId}' == slackCardBlockIdInDm;
+      final thread = inDm ? null : _threadIn(action.blockId);
+      if (!inDm && thread == null) {
+        // Refused, so the presser sees it failed: at the wrong address it
+        // would count for nothing.
+        return const SlackCardPressUnusable(
+          'a card press whose block_id names no thread',
+        );
+      }
       final actionTs = action.actionTs;
       if (channel == null || containerMessageTs == null || actionTs == null) {
         return const SlackCardPressUnusable(
@@ -86,12 +95,7 @@ SlackProjecting projectSlackInteraction(SlackInteraction interaction) {
           enterprise: interaction.enterprise,
           user: interaction.user,
           channel: channel,
-          // A message with replies names itself as its thread. A card in a
-          // channel is always a reply, so that is a card in a DM, whose
-          // address has no thread.
-          threadTs: interaction.threadTs == containerMessageTs
-              ? null
-              : interaction.threadTs,
+          threadTs: thread,
           cardTs: containerMessageTs,
           cardAuthor: interaction.messageAuthor,
           button: SlackCardButton.of(action.actionId)!, // the only action
@@ -101,6 +105,13 @@ SlackProjecting projectSlackInteraction(SlackInteraction interaction) {
       );
   }
 }
+
+/// The thread a card's buttons name as their [blockId]; null when it isn't a
+/// `ts`, such as an id Slack made up.
+SlackTs? _threadIn(SlackBlockId blockId) =>
+    _ts.hasMatch('$blockId') ? SlackTs.parse('$blockId') : null;
+
+final _ts = RegExp(r'^[0-9]+\.[0-9]+$');
 
 /// One delivery as recorded. [toJson] is the whole of what is written, and
 /// [SlackProjection.decode] reads it back.
@@ -262,7 +273,8 @@ final class SlackCardPress extends SlackProjection {
 
   final SlackChannelId channel;
 
-  /// The thread the card is in; null in a DM.
+  /// The thread the card is in, as its buttons' `block_id` says; null in a
+  /// DM.
   final SlackTs? threadTs;
 
   /// The card's own `ts`.

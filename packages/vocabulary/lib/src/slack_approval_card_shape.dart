@@ -5,24 +5,44 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
 import 'slack_ids.dart' show SlackActionId;
 import 'slack_post_shape.dart';
 
-/// What keeps two characters of a card's text apart, unseen. It is the
-/// shape's alone: a card's texts show one of their own as a mark.
+/// What keeps a character apart from the next, unseen, in the agent's reason.
+/// It takes no part in the order words are shown in, so a reason in Arabic or
+/// Hebrew reads as its writer meant.
+///
+/// Slack may read `&lt;`, `<!date^...>`, `:emoji:`, `@here` or `~struck~` as
+/// something other than its characters. A character that isn't part of what
+/// one would start stops that. It is the shape's alone: a card's texts show
+/// one of their own as a mark.
 const _zeroWidthSpace = '\u200b';
 
-/// The escape table for the agent's reason on a card. Slack may read `&lt;`,
-/// `<!date^...>`, `:emoji:`, `@here` or a run such as `~struck~` as
-/// something other than its characters, so each character that could start
-/// one is kept apart from the next.
+/// [_zeroWidthSpace]'s part in the account and the action, where it is also
+/// what keeps words in the order they are in. Two Arabic or Hebrew words, or
+/// numbers after one, are shown in each other's place across a space,
+/// punctuation or a zero-width space; this reads left to right, so they
+/// aren't.
+const _leftToRightMark = '\u200e';
+
+/// The escape table for the agent's reason on a card: each punctuation
+/// character is kept apart from the next.
 const slackCardReasonTable = 'reason';
 
 /// The escape table for a card's account and action, which must read exactly
-/// as written: [slackCardReasonTable]'s, and each space is kept apart from
-/// the next, so a run can't shrink to one; each line end is marked `↵`, so a
-/// value can't pass for a line of its own; and a `↵` in the text is shown by
-/// its code point, so it can't pass for a line end.
+/// as written, in order: each punctuation character and space is kept apart
+/// from the next, so no words swap places and no run of spaces shrinks to
+/// one; each line end is marked `↵`, so a value can't pass for a line of its
+/// own, and the next line starts left to right; and a `↵` in the text is
+/// shown by its code point, so it can't pass for a line end.
+///
+/// A text's first line must start with a left-to-right character of its own.
 const slackCardExactTable = 'exact';
 
-/// The most UTF-16 code units each text of a card holds, once escaped.
+/// The `block_id` of a card's buttons in a DM. In a thread it is the thread's
+/// `ts`: a press brings back its button's `block_id`, while Slack doesn't say
+/// a press names the thread its message is in.
+const slackCardBlockIdInDm = 'approval_card_in_dm';
+
+/// The most UTF-16 code units each text of a card holds, once escaped. Slack
+/// takes at most 3,000 characters in a section.
 const slackCardMaxLengths = (whatItDoes: 2000, change: 3000, why: 1000);
 
 /// The headings of a card, above the text each names.
@@ -68,8 +88,8 @@ enum SlackCardButton {
 /// The agent's words come last, in a quote, so they can't pass for the
 /// account above them.
 ///
-/// The texts sit in `rich_text` blocks, which hold text apart from its
-/// formatting, never in `mrkdwn`.
+/// The account and the action are `plain_text`, never `mrkdwn`, in sections
+/// that always show in full.
 enum SlackApprovalCardShape {
   /// A reply in a thread.
   thread(inThread: true),
@@ -88,11 +108,11 @@ enum SlackApprovalCardShape {
     'driver': slackPostDriver,
     'webRequests': slackChatPostMessageJson,
     'escapeTables': {
-      slackCardReasonTable: _apart,
+      slackCardReasonTable: _punctuationThen(_zeroWidthSpace),
       slackCardExactTable: {
-        ..._apart,
-        ' ': ' $_zeroWidthSpace',
-        '\n': '↵\n',
+        ..._punctuationThen(_leftToRightMark),
+        ' ': ' $_leftToRightMark',
+        '\n': '↵\n$_leftToRightMark',
         '↵': '⟨U+21B5⟩',
       },
     },
@@ -114,31 +134,27 @@ enum SlackApprovalCardShape {
         ]),
       }),
       'what_heading': _heading(slackCardHeadings.whatItDoes),
-      ..._richText(
-        'what',
-        'rich_text_section',
-        source: 'whatItDoes',
-        table: slackCardExactTable,
-        maxLength: slackCardMaxLengths.whatItDoes,
-      ),
+      'what': _wholeSection('whatItDoes', slackCardMaxLengths.whatItDoes),
       'change_heading': _heading(slackCardHeadings.change),
-      ..._richText(
-        'change',
-        'rich_text_preformatted',
-        source: 'change',
-        table: slackCardExactTable,
-        maxLength: slackCardMaxLengths.change,
-      ),
+      'change': _wholeSection('change', slackCardMaxLengths.change),
       'why_heading': _heading(slackCardHeadings.why),
-      ..._richText(
-        'why',
-        'rich_text_quote',
-        source: 'why',
-        table: slackCardReasonTable,
-        maxLength: slackCardMaxLengths.why,
-      ),
+      'why': _object({
+        'type': _literal('rich_text'),
+        'elements': _inOrder(['why_quote']),
+      }),
+      'why_quote': _object({
+        'type': _literal('rich_text_quote'),
+        'elements': _inOrder(['why_run']),
+      }),
+      'why_run': _object({
+        'type': _literal('text'),
+        'text': _text('why', slackCardReasonTable, slackCardMaxLengths.why),
+      }),
       'buttons': _object({
         'type': _literal('actions'),
+        'block_id': inThread
+            ? {'pinned': slackThreadPin.value}
+            : _literal(slackCardBlockIdInDm),
         'elements': _inOrder([
           for (final b in SlackCardButton.values) 'button_${b.button.wire}',
         ]),
@@ -176,12 +192,22 @@ enum SlackApprovalCardShape {
   }
 }
 
-/// Each character that could start something Slack shows in place of its
-/// characters, kept apart from the one after it.
-final _apart = {
-  for (final c in ['&', '<', '>', ':', '@', '#', '*', '_', '~', '`'])
-    c: '$c$_zeroWidthSpace',
+/// Each ASCII punctuation character, and the commonest others, followed by
+/// [mark].
+Map<String, String> _punctuationThen(String mark) => {
+  for (final c in [
+    for (var code = 0x21; code < 0x7f; code++)
+      if (!_letterOrDigit.hasMatch(String.fromCharCode(code)))
+        String.fromCharCode(code),
+    // Latin quotes, dashes, a dot and an ellipsis; then the Hebrew and Arabic
+    // marks that join words as `-`, `,`, `;`, `?` and `.` do.
+    ...'«»‘’“”–—·•…'.split(''),
+    ...'\u05be\u05c0\u05c3\u060c\u061b\u061f\u066a\u066b\u066c\u06d4'.split(''),
+  ])
+    c: '$c$mark',
 };
+
+final _letterOrDigit = RegExp(r'[A-Za-z0-9]');
 
 Map<String, Object?> _literal(Object? value) => {'literal': value};
 
@@ -197,32 +223,24 @@ Map<String, Object?> _heading(String text) => _literal({
   'text': {'type': 'plain_text', 'text': text, 'emoji': false},
 });
 
-/// The templates of a `rich_text` block named [name], holding one [element]
-/// that holds one run: the approved text [source], whole.
-Map<String, Object?> _richText(
-  String name,
-  String element, {
-  required String source,
-  required String table,
-  required int maxLength,
-}) => {
-  name: _object({
-    'type': _literal('rich_text'),
-    'elements': _inOrder(['${name}_element']),
-  }),
-  '${name}_element': _object({
-    'type': _literal(element),
-    'elements': _inOrder(['${name}_run']),
-  }),
-  '${name}_run': _object({
-    'type': _literal('text'),
-    'text': {
-      'text': {
-        'escape': table,
-        'maxLength': maxLength,
-        'nonEmpty': true,
-        'source': source,
-      },
-    },
-  }),
+/// A slot holding the approved text [source], whole, escaped by [table].
+Map<String, Object?> _text(String source, String table, int maxLength) => {
+  'text': {
+    'escape': table,
+    'maxLength': maxLength,
+    'nonEmpty': true,
+    'source': source,
+  },
 };
+
+/// A `section` showing the approved text [source] exactly and in full: a
+/// longer one may otherwise be folded behind "See more".
+Map<String, Object?> _wholeSection(String source, int maxLength) => _object({
+  'type': _literal('section'),
+  'text': _object({
+    'type': _literal('plain_text'),
+    'text': _text(source, slackCardExactTable, maxLength),
+    'emoji': _literal(false),
+  }),
+  'expand': _literal(true),
+});

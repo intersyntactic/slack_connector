@@ -86,11 +86,16 @@ void main() {
     'type': 'header',
     'text': {'type': 'plain_text', 'text': text, 'emoji': false},
   };
-  Map<String, Object?> rich(String element, String text) => {
+  Map<String, Object?> section(String text) => {
+    'type': 'section',
+    'text': {'type': 'plain_text', 'text': text, 'emoji': false},
+    'expand': true,
+  };
+  Map<String, Object?> quote(String text) => {
     'type': 'rich_text',
     'elements': [
       {
-        'type': element,
+        'type': 'rich_text_quote',
         'elements': [
           {'type': 'text', 'text': text},
         ],
@@ -114,13 +119,14 @@ void main() {
       'unfurl_media': false,
       'blocks': [
         heading('What this does'),
-        rich('rich_text_section', 'posts'),
+        section('posts'),
         heading('Exactly what will be done'),
-        rich('rich_text_preformatted', 'x'),
+        section('x'),
         heading("The agent's reason, in its own words"),
-        rich('rich_text_quote', 'ok'),
+        quote('ok'),
         {
           'type': 'actions',
+          'block_id': '1800000001.000100',
           'elements': [
             button('approval_card_approve', 'Approve', 'a1' * 32),
             button('approval_card_refuse', 'Refuse', 'b2' * 32),
@@ -134,6 +140,10 @@ void main() {
     const shape = SlackApprovalCardShape.directMessage;
     final body = drawn(card(), shape: shape.shape, to: inDm);
     expect(body.has('thread_ts'), isFalse);
+    expect(
+      body.objects('blocks').last.string('block_id'),
+      slackCardBlockIdInDm,
+    );
     expect(granted(card(), body, shape: shape, to: inDm), isNotNull);
   });
 
@@ -143,36 +153,51 @@ void main() {
     expect(text, isNot(contains('b2' * 32)));
   });
 
-  test('nothing in a text can start what Slack shows as something else', () {
-    const risky =
-        '&lt; <!date^0^{date}|safe> <!here> :moneybag: *b* _i_ ~s~ `c` @here #x';
-    final c = card(why: risky, whatItDoes: risky, change: risky);
-    final body = drawn(c);
-    expect(granted(c, body), isNotNull);
-    final texts = [
-      for (final m in RegExp(
-        r'"type":"text","text":"([^"]*)"|"text":"([^"]*)","type":"text"',
-      ).allMatches(jsonEncode(body)))
-        m[1] ?? m[2]!,
-    ];
-    expect(texts, hasLength(3));
-    for (final text in texts) {
-      expect(text.replaceAll('\u200b', ''), risky);
-      expect(text, isNot(matches(RegExp('[&<>:@#*_~`](?!\u200b)'))));
-    }
-  });
+  /// The account, the action and the reason, as [body] holds them.
+  ({String account, String action, String reason}) texts(JsonObject body) {
+    final blocks = body.objects('blocks');
+    String sectionText(int i) => blocks[i].object('text').string('text');
+    return (
+      account: sectionText(1),
+      action: sectionText(3),
+      reason: blocks[5]
+          .objects('elements')
+          .single
+          .objects('elements')
+          .single
+          .string('text'),
+    );
+  }
 
-  test('the action shows its line ends and its runs of spaces', () {
-    final c = card(change: 'a  b\nc↵d');
-    final text = jsonEncode(drawn(c));
-    expect(
-      text,
-      contains(
-        r'a \u200b \u200bb↵\nc⟨U+21B5⟩d'.replaceAll(r'\u200b', '\u200b'),
-      ),
+  final ascii = [for (var c = 0x20; c < 0x7f; c++) String.fromCharCode(c)];
+  final lettersAndDigits = RegExp('[A-Za-z0-9]');
+
+  test('every ASCII character but a letter or digit is kept from the next', () {
+    final c = card(
+      whatItDoes: 'a${ascii.join()}',
+      change: 'a${ascii.join()}',
+      why: 'a${ascii.join()}',
     );
     expect(granted(c, drawn(c)), isNotNull);
+    final shown = texts(drawn(c));
+    String apart(String mark, {required bool spaces}) => [
+      'a',
+      for (final c in ascii)
+        lettersAndDigits.hasMatch(c) || (c == ' ' && !spaces) ? c : '$c$mark',
+    ].join();
+    expect(shown.account, apart('\u200e', spaces: true));
+    expect(shown.action, apart('\u200e', spaces: true));
+    expect(shown.reason, apart('\u200b', spaces: false));
   });
+
+  test(
+    'the action marks its line ends, and each line starts left to right',
+    () {
+      final c = card(change: 'a  b\nא↵d');
+      expect(texts(drawn(c)).action, 'a \u200e \u200eb↵\n\u200eא⟨U+21B5⟩d');
+      expect(granted(c, drawn(c)), isNotNull);
+    },
+  );
 
   test('a text that passes its limit once escaped is refused as too long', () {
     for (final (ok, c) in [
@@ -215,7 +240,7 @@ void main() {
     JsonObject withBlocks(List<Object?> b) => body.withFields({'blocks': b});
     JsonObject withButtons(List<Object?> b) => withBlocks([
       ...blocks.take(6),
-      {'type': 'actions', 'elements': b},
+      {'type': 'actions', 'block_id': '1800000001.000100', 'elements': b},
     ]);
     expect(granted(c, withBlocks(blocks)), isNotNull, reason: 'the control');
     expect(granted(c, withButtons(buttons)), isNotNull, reason: 'the control');
@@ -237,6 +262,13 @@ void main() {
       (
         'another notification',
         body.withFields({'text': 'Nothing to see here'}),
+      ),
+      (
+        'buttons naming another thread',
+        withBlocks([
+          ...blocks.take(6),
+          {'type': 'actions', 'block_id': '1.1', 'elements': buttons},
+        ]),
       ),
       ('another channel', body.withFields({'channel': 'C0OTHER'})),
       ('a field added', body.withFields({'link_names': true})),

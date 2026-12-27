@@ -414,7 +414,7 @@ void main() {
       Map<String, Object?> button(SlackCardButton b, ApprovalCardSecret s) => {
         'type': 'button',
         'action_id': '${b.actionId}',
-        'block_id': 'b1',
+        'block_id': '1.1',
         'value': s.hex,
       };
       final blocks = [
@@ -433,7 +433,7 @@ void main() {
           'user': {'id': 'U1'},
           'channel': {'id': 'C1'},
           'container': {'type': 'message', 'message_ts': '2.2'},
-          'message': {'ts': '2.2', 'thread_ts': '1.1', 'blocks': blocks},
+          'message': {'ts': '2.2', 'blocks': blocks},
           'response_url': 'https://hooks.slack.com/actions/T1/2/3',
           'actions': [
             {...button(SlackCardButton.refuse, refuse), 'action_ts': '3.3', 'value': ?value},

@@ -16,10 +16,13 @@ What Slack's relay and posting must agree on:
   code units of escaped text, and reads Slack's answer by one rule.
 - `SlackApprovalCardShape`: the shapes of an approval card, in a thread or a
   DM, also signed off as data, and `SlackCardButton`, what its Approve and
-  Refuse are called in a press. To keep Slack from showing `<!date^…>`,
-  `:emoji:` or `&lt;` as something else, the shape puts a zero-width space
-  after each such character. The person sees the text as written, but text
-  copied off a card holds those spaces too.
+  Refuse are called in a press. After each space and punctuation character
+  of the account and the action the shape puts an invisible left-to-right
+  mark. It keeps Slack from showing `<!date^…>`, `:emoji:` or `&lt;` as
+  something else, and keeps Arabic and Hebrew words in the order they are
+  in, which a reader of either will find runs the wrong way for a sentence.
+  Text copied off a card holds those marks too. A text's first line must
+  start with a left-to-right character of its own.
 - `slackSourceMessageId`: the id a message there has.
 
 It is part of

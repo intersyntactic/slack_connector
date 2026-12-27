@@ -132,13 +132,14 @@ List<JsonObject>? _card(
       'unfurl_media': false,
       'blocks': [
         _heading(slackCardHeadings.whatItDoes),
-        _richText('rich_text_section', whatItDoes),
+        _section(whatItDoes),
         _heading(slackCardHeadings.change),
-        _richText('rich_text_preformatted', change),
+        _section(change),
         _heading(slackCardHeadings.why),
-        _richText('rich_text_quote', why),
+        _quote(why),
         {
           'type': 'actions',
+          'block_id': to.pinMap[slackThreadPin] ?? slackCardBlockIdInDm,
           'elements': [
             for (final b in SlackCardButton.values)
               {
@@ -165,11 +166,17 @@ Map<String, Object?> _heading(String text) => {
   'text': _plainText(text),
 };
 
-Map<String, Object?> _richText(String element, String text) => {
+Map<String, Object?> _section(String text) => {
+  'type': 'section',
+  'text': _plainText(text),
+  'expand': true,
+};
+
+Map<String, Object?> _quote(String text) => {
   'type': 'rich_text',
   'elements': [
     {
-      'type': element,
+      'type': 'rich_text_quote',
       'elements': [
         {'type': 'text', 'text': text},
       ],
