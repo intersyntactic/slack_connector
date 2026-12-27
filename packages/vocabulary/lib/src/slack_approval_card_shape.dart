@@ -28,12 +28,14 @@ const slackCardReasonTable = 'reason';
 
 /// The escape table for a card's account and action, which must read exactly
 /// as written, in order: each punctuation character and space is kept apart
-/// from the next, so no words swap places and no run of spaces shrinks to
-/// one; each line end is marked `↵`, so a value can't pass for a line of its
+/// from the next, and each digit from the one before, so no words or numbers
+/// swap places and no run of spaces shrinks to one; each line end is marked `↵`, so a value can't pass for a line of its
 /// own, and the next line starts left to right; and a `↵` in the text is
 /// shown by its code point, so it can't pass for a line end.
 ///
-/// A text's first line must start with a left-to-right character of its own.
+/// A text's first line must start with a left-to-right character of its own,
+/// and a symbol [_punctuationThen] doesn't list can still swap the Arabic or
+/// Hebrew words either side of it.
 const slackCardExactTable = 'exact';
 
 /// The `block_id` of a card's buttons in a DM. In a thread it is the thread's
@@ -111,7 +113,18 @@ enum SlackApprovalCardShape {
       slackCardReasonTable: _punctuationThen(_zeroWidthSpace),
       slackCardExactTable: {
         ..._punctuationThen(_leftToRightMark),
-        ' ': ' $_leftToRightMark',
+        // Both marks: a browser joins spaces across a left-to-right mark.
+        ' ': ' $_zeroWidthSpace$_leftToRightMark',
+        for (final digit in _digitsFrom([0x30, 0x6f0]))
+          digit: '$_leftToRightMark$digit',
+        // These, and the separators written inside such a number, take their
+        // place from the word after them too.
+        for (final digit in [
+          ..._digitsFrom([0x660]),
+          '\u066b',
+          '\u066c',
+        ])
+          digit: '$_leftToRightMark$digit$_leftToRightMark',
         '\n': '↵\n$_leftToRightMark',
         '↵': '⟨U+21B5⟩',
       },
@@ -199,13 +212,22 @@ Map<String, String> _punctuationThen(String mark) => {
     for (var code = 0x21; code < 0x7f; code++)
       if (!_letterOrDigit.hasMatch(String.fromCharCode(code)))
         String.fromCharCode(code),
-    // Latin quotes, dashes, a dot and an ellipsis; then the Hebrew and Arabic
-    // marks that join words as `-`, `,`, `;`, `?` and `.` do.
-    ...'«»‘’“”–—·•…'.split(''),
-    ...'\u05be\u05c0\u05c3\u060c\u061b\u061f\u066a\u066b\u066c\u06d4'.split(''),
+    // Latin punctuation and symbols, and arrows; then the Arabic comma
+    // and percent sign. Arabic's and Hebrew's other marks are read as letters
+    // of the words they join, so need nothing.
+    ...'¡¢£¤¥¦§¨©«¬®¯°±´¶·¸»¿×÷‐‑‒–—―‘’‚“”„†‡•…‰‹›⁄€№™←↑→↓↔⇐⇒⇔−∞≈≠≤≥'.split(''),
+    '\u060c',
+    '\u066a',
   ])
     c: '$c$mark',
 };
+
+/// The ten digits from each of [zeros], whose place is otherwise taken from
+/// the word before them.
+List<String> _digitsFrom(List<int> zeros) => [
+  for (final zero in zeros)
+    for (var digit = 0; digit < 10; digit++) String.fromCharCode(zero + digit),
+];
 
 final _letterOrDigit = RegExp(r'[A-Za-z0-9]');
 

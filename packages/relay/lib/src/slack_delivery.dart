@@ -283,6 +283,22 @@ SlackUserId? _deliveredForUserOf(JsonObject payload) =>
       _ => null,
     };
 
+/// An event's Enterprise Grid org, which Slack puts under its first
+/// authorization, else in `context_enterprise_id`. A person's actor id holds
+/// it, so an event and an interaction must agree on it.
+SlackEnterpriseId? _eventEnterpriseOf(JsonObject payload) =>
+    switch (payload.objectsOrNull('authorizations')) {
+      [final first, ...] => _parsed(
+        first.valueOrNull('enterprise_id'),
+        SlackEnterpriseId.parse,
+      ),
+      _ => null,
+    } ??
+    _parsed(
+      payload.valueOrNull('context_enterprise_id'),
+      SlackEnterpriseId.parse,
+    );
+
 /// A message event's `subtype` when it says the message changed rather than
 /// arrived: each is its own case, read from its own fields.
 enum _MessageChange {
@@ -303,7 +319,7 @@ enum _MessageChange {
 SlackDelivery _event(
   JsonObject payload,
   SlackWorkspaceId team,
-  SlackEnterpriseId? enterprise,
+  SlackEnterpriseId? onEnvelope,
 ) {
   final event = payload.objectOrNull('event');
   if (event == null) {
@@ -312,6 +328,7 @@ SlackDelivery _event(
   final wireType = event.stringOrNull('type');
   final type = wireType == null ? null : SlackEventType.parse(wireType);
   final deliveredForUser = _deliveredForUserOf(payload);
+  final enterprise = onEnvelope ?? _eventEnterpriseOf(payload);
   switch (type) {
     case null:
       return SlackNotCovered(team, 'event type "$wireType"');

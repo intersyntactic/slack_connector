@@ -180,21 +180,46 @@ void main() {
     );
     expect(granted(c, drawn(c)), isNotNull);
     final shown = texts(drawn(c));
-    String apart(String mark, {required bool spaces}) => [
+    final exact = [
       'a',
       for (final c in ascii)
-        lettersAndDigits.hasMatch(c) || (c == ' ' && !spaces) ? c : '$c$mark',
+        if (c == ' ')
+          ' \u200b\u200e'
+        else if (RegExp('[0-9]').hasMatch(c))
+          '\u200e$c'
+        else
+          lettersAndDigits.hasMatch(c) ? c : '$c\u200e',
     ].join();
-    expect(shown.account, apart('\u200e', spaces: true));
-    expect(shown.action, apart('\u200e', spaces: true));
-    expect(shown.reason, apart('\u200b', spaces: false));
+    expect(shown.account, exact);
+    expect(shown.action, exact);
+    expect(
+      shown.reason,
+      [
+        'a',
+        for (final c in ascii)
+          c == ' ' || lettersAndDigits.hasMatch(c) ? c : '$c\u200b',
+      ].join(),
+    );
+  });
+
+  test('a number is kept from the word it touches, on either side', () {
+    for (final (written, shown) in [
+      ('xא10', 'xא\u200e1\u200e0'),
+      ('x10א', 'x\u200e1\u200e0א'),
+      ('xع٣ع', 'xع\u200e٣\u200eع'),
+    ]) {
+      expect(texts(drawn(card(change: written))).action, shown);
+    }
   });
 
   test(
     'the action marks its line ends, and each line starts left to right',
     () {
       final c = card(change: 'a  b\nא↵d');
-      expect(texts(drawn(c)).action, 'a \u200e \u200eb↵\n\u200eא⟨U+21B5⟩d');
+      expect(
+        texts(drawn(c)).action,
+        'a \u200b\u200e \u200b\u200eb↵\n\u200eא⟨U+21B5⟩d',
+      );
       expect(granted(c, drawn(c)), isNotNull);
     },
   );

@@ -10,6 +10,9 @@
   file and no log line.
 - **A press on an approval card's Approve or Refuse** is translated as a
   `ShownMessageJudged`. One with no well-formed secret is refused 400.
+- **An event's Enterprise Grid org is read where Slack puts it**, under
+  `authorizations` or in `context_enterprise_id`. A person in one is now
+  named by their org in a message, as they already were in an interaction.
 - **Breaking:** `SlackButtonClicked.value` is gone, for `cardSecretSha256`;
   `rawEvent` is gone from every `SlackEvent`; `slackRecordedEvent` and
   `slackRecordedInteraction` are gone, since no Slack body is recorded; and

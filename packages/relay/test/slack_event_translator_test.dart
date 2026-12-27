@@ -417,6 +417,7 @@ void main() {
       String? namedByMessage,
       Object? value,
       Map<String, Object?> also = const {},
+      Map<String, Object?> payloadAlso = const {},
     }) {
       Map<String, Object?> sent(SlackCardButton b) => {
         'type': 'button',
@@ -447,6 +448,7 @@ void main() {
         },
         'response_url': 'https://hooks.slack.com/actions/T1/2/3',
         'trigger_id': '1.2.3',
+        ...payloadAlso,
         'actions': [
           {
             ...sent(button),
@@ -544,6 +546,47 @@ void main() {
         );
         expect(j.containingAddress, said.containingAddress, reason: what);
         expect(j.postEndpoint, said.postEndpoint, reason: what);
+      }
+    });
+
+    test('is by the person their messages are by, in an Enterprise Grid', () {
+      // The org is where Slack's docs show it: under `authorizations`, or in
+      // `context_enterprise_id`, for an event, and in `enterprise` for a press.
+      Map<String, Object?> envelope(Map<String, Object?> org) => {
+        'type': 'event_callback',
+        'team_id': team,
+        'event': {
+          'type': 'message',
+          'channel': channel,
+          'channel_type': 'channel',
+          'user': 'U0ADA',
+          'ts': '1800000002.000200',
+          'text': 'hi',
+        },
+        ...org,
+      };
+      final pressed = judged(
+        press(
+          SlackCardButton.approve,
+          payloadAlso: {
+            'enterprise': {'id': 'E0ORG', 'name': 'Org'},
+          },
+        ),
+      );
+      expect(pressed.from.value, 'slack:enterprise/E0ORG/user/U0ADA');
+      for (final org in [
+        {
+          'authorizations': [
+            {'enterprise_id': 'E0ORG', 'team_id': team, 'user_id': ourBot},
+          ],
+        },
+        {'context_enterprise_id': 'E0ORG'},
+      ]) {
+        final said = translated(utf8.encode(jsonEncode(envelope(org))));
+        expect(
+          ((said as Translated).event as MessageSaid).node.author,
+          pressed.from,
+        );
       }
     });
 
