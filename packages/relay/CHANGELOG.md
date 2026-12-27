@@ -11,6 +11,11 @@
   delivery with nothing to admit: no delivery head, no bytes, no time
   received. `slackEventSource` is `RelayedEventSource.of(slackPlatform)`,
   and the translator reads only the delivered bytes.
+- Requires is_relay ^0.25.0. **Breaking:** `slackRelayServer` takes
+  `rawDeliveries`, where each delivery's bytes are kept under their sha256
+  for a while. The `slack_relay` program opens it at `RAW_DELIVERIES_ROOT`,
+  a folder that must exist, be the relay's user's and be open to no one
+  else, outside the logbook and its backups.
 - **Breaking:** no longer re-exports is_slack_vocabulary. Import
   `package:is_slack_vocabulary/is_slack_vocabulary.dart` for the Slack ids.
 

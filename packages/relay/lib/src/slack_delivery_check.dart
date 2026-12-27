@@ -50,11 +50,13 @@ final Map<FinalRefusalStatus, List<ResponseHeader>> slackRefusalHeaders =
 RelayServer<SlackSignedHeaders> slackRelayServer({
   required SlackDeliveryCheck check,
   required LogbookSocket logbook,
+  required KeepsRawDeliveries rawDeliveries,
   void Function(String line) log = writeLineToStderr,
 }) => RelayServer(
   check: check,
   translator: const SlackEventTranslator(),
   logbook: logbook,
+  rawDeliveries: rawDeliveries,
   path: slackRelayPath,
   budget: slackRelayBudget,
   rate: WriteRateBound(perMinute: 600, burst: 100),

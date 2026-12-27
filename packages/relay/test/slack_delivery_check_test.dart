@@ -320,12 +320,19 @@ void main() {
   group('through a RelayServer', () {
     late _FakeLogbook logbook;
     late Uri url;
+    late Directory rawRoot;
+    late KeepsRawDeliveries raw;
 
     setUp(() async {
       logbook = await _FakeLogbook.start();
+      rawRoot = await Directory.systemTemp.createTemp('slack_relay_raw');
+      addTearDown(() => rawRoot.delete(recursive: true));
+      await Process.run('chmod', ['700', rawRoot.path]);
+      raw = RawDeliveriesInDayFolders.open(rawRoot)!;
       final relay = slackRelayServer(
         check: check(),
         logbook: logbook.socket,
+        rawDeliveries: raw,
         log: (_) {},
       );
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -397,6 +404,12 @@ void main() {
         '${RelayedEvent(source: slackEventSource, bytes: body).bytesSha256}',
       );
       expect((entry.event as MessageSaid).node.text.text, 'a�b');
+      final kept = [
+        for (final f in rawRoot.listSync(recursive: true))
+          if (f is File) f,
+      ];
+      expect(kept.single.path, endsWith('${entry.relayedEventBytesSha256}'));
+      expect(kept.single.readAsBytesSync(), body);
     });
 
     test(
@@ -417,6 +430,7 @@ void main() {
       final other = slackRelayServer(
         check: check(),
         logbook: logbook.socket,
+        rawDeliveries: raw,
         log: (_) {},
       );
       final otherServer = await HttpServer.bind(
