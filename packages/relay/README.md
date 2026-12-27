@@ -36,9 +36,9 @@ delivery is answered 503.
 `RAW_DELIVERIES_ROOT` is where the bytes of each delivery are kept, under
 their sha256 in a folder for each UTC day, for 30 days. It must be an
 absolute path to a folder that exists, belongs to the relay's user and is
-open to no one else (0700), outside the logbook and its backups. **Give it
-a folder of its own:** on start and each new day the relay deletes
-everything in it that isn't one of its day folders.
+open to no one else (0700), outside the logbook and its backups, and holds
+only the relay's own day folders: the relay won't start on a folder that
+holds anything else. Each problem exits 78 with the reason.
 
 Or build one yourself:
 
@@ -51,8 +51,11 @@ final relay = slackRelayServer(
     workspace: SlackWorkspaceId.parse('T0123')!, // the one workspace
   ),
   logbook: LogbookSocket.parse(socketFromEnv)!,
-  // A 0700 folder of the relay's own; null when it isn't one.
-  rawDeliveries: RawDeliveriesInDayFolders.open(Directory(rawRootFromEnv))!,
+  // A 0700 folder of the relay's own, from RAW_DELIVERIES_ROOT.
+  rawDeliveries: switch (RawDeliveriesInDayFolders.openFromEnvironment(env)) {
+    Opened(:final store) => store,
+    RootRefused(:final reason) => throw StateError(reason.why),
+  },
 );
 await relay.serve(await HttpServer.bind(InternetAddress.loopbackIPv4, 8086));
 ```

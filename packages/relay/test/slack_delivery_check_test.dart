@@ -297,20 +297,12 @@ void main() {
     setUp(() async {
       logbook = await _FakeLogbook.start();
       rawRoot = await Directory.systemTemp.createTemp('slack_relay_raw');
-      // is_relay keeps the bytes beside the answer, so a copy can still be
-      // landing when a test ends: retry until it has.
-      addTearDown(() async {
-        for (var i = 0; ; i++) {
-          try {
-            return await rawRoot.delete(recursive: true);
-          } on FileSystemException {
-            if (i == 50) rethrow;
-            await Future<void>.delayed(const Duration(milliseconds: 20));
-          }
-        }
-      });
+      addTearDown(() => rawRoot.delete(recursive: true));
       await Process.run('chmod', ['700', rawRoot.path]);
-      raw = RawDeliveriesInDayFolders.open(rawRoot)!;
+      raw = switch (RawDeliveriesInDayFolders.open(rawRoot, log: (_) {})) {
+        Opened(:final store) => store,
+        RootRefused(:final reason) => fail(reason.why),
+      };
       final relay = slackRelayServer(
         check: check(),
         logbook: logbook.socket,
@@ -386,15 +378,10 @@ void main() {
         '${RelayedEvent(source: slackEventSource, bytes: body).bytesSha256}',
       );
       expect((entry.event as MessageSaid).node.text.text, 'a�b');
-      // Kept beside the answer, so it may land just after it.
-      var kept = <File>[];
-      for (var i = 0; i < 100 && kept.isEmpty; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        kept = [
-          for (final f in rawRoot.listSync(recursive: true))
-            if (f is File && !f.path.endsWith('.partial')) f,
-        ];
-      }
+      final kept = [
+        for (final f in rawRoot.listSync(recursive: true))
+          if (f is File) f,
+      ];
       expect(kept.single.path, endsWith('${entry.relayedEventBytesSha256}'));
       expect(kept.single.readAsBytesSync(), body);
     });

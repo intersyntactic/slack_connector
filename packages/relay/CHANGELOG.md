@@ -13,9 +13,10 @@
   and the translator reads only the delivered bytes.
 - Requires is_relay ^0.25.0. **Breaking:** `slackRelayServer` takes
   `rawDeliveries`, where each delivery's bytes are kept under their sha256
-  for a while. The `slack_relay` program opens it at `RAW_DELIVERIES_ROOT`,
-  a folder that must exist, be the relay's user's and be open to no one
-  else, outside the logbook and its backups.
+  for a while, before the 200. The `slack_relay` program opens it from
+  `RAW_DELIVERIES_ROOT` with is_relay's `openFromEnvironment`, and exits 78
+  with its reason unless the folder is an absolute path, exists, is the
+  relay's user's at 0700, and holds only the relay's day folders.
 - **Breaking: one workspace.** `SlackWorkspaces` is gone, and
   `SlackDeliveryCheck` takes `workspace`, one `SlackWorkspaceId`; a delivery
   from any other is refused 403. `slack_relay` reads `SLACK_TEAM_ID` (was
