@@ -581,6 +581,12 @@ void main() {
           ],
         },
         {'context_enterprise_id': 'E0ORG'},
+        {
+          'context_enterprise_id': 'E0ORG',
+          'authorizations': [
+            {'enterprise_id': 'E0AWAY', 'team_id': team, 'user_id': ourBot},
+          ],
+        },
       ]) {
         final said = translated(utf8.encode(jsonEncode(envelope(org))));
         expect(

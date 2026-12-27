@@ -34,8 +34,8 @@ const slackCardReasonTable = 'reason';
 /// shown by its code point, so it can't pass for a line end.
 ///
 /// A text's first line must start with a left-to-right character of its own,
-/// and a symbol [_punctuationThen] doesn't list can still swap the Arabic or
-/// Hebrew words either side of it.
+/// and a symbol or digit this doesn't list can still show out of place beside
+/// Arabic or Hebrew words.
 const slackCardExactTable = 'exact';
 
 /// The `block_id` of a card's buttons in a DM. In a thread it is the thread's

@@ -22,9 +22,9 @@ What Slack's relay and posting must agree on:
   `&lt;` as something else, and keeps Arabic and Hebrew words in the order
   they are in, which a reader of either will find runs the wrong way for a
   sentence. Text copied off a card holds those marks too. A text's first
-  line must start with a left-to-right character of its own, and an emoji
-  or a rare symbol can still swap the Arabic or Hebrew words either side of
-  it.
+  line must start with a left-to-right character of its own, and an emoji,
+  a rare symbol or a rare digit can still show out of place beside Arabic or
+  Hebrew words.
 - `slackSourceMessageId`: the id a message there has.
 
 It is part of

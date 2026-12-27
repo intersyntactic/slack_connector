@@ -283,21 +283,22 @@ SlackUserId? _deliveredForUserOf(JsonObject payload) =>
       _ => null,
     };
 
-/// An event's Enterprise Grid org, which Slack puts under its first
-/// authorization, else in `context_enterprise_id`. A person's actor id holds
-/// it, so an event and an interaction must agree on it.
+/// An event's Enterprise Grid org: `context_enterprise_id`, the org the app
+/// receives the event through, else the first authorization's, which names
+/// only one of the installations that can see the event. A person's actor id
+/// holds it, so an event and an interaction must agree on it.
 SlackEnterpriseId? _eventEnterpriseOf(JsonObject payload) =>
+    _parsed(
+      payload.valueOrNull('context_enterprise_id'),
+      SlackEnterpriseId.parse,
+    ) ??
     switch (payload.objectsOrNull('authorizations')) {
       [final first, ...] => _parsed(
         first.valueOrNull('enterprise_id'),
         SlackEnterpriseId.parse,
       ),
       _ => null,
-    } ??
-    _parsed(
-      payload.valueOrNull('context_enterprise_id'),
-      SlackEnterpriseId.parse,
-    );
+    };
 
 /// A message event's `subtype` when it says the message changed rather than
 /// arrived: each is its own case, read from its own fields.
