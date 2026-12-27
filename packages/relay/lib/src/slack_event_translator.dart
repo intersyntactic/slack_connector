@@ -11,7 +11,12 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart' show ActorId;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
-import '../is_slack_relay.dart' as relay;
+import 'slack_delivery.dart' as relay;
+import 'slack_event.dart' as relay;
+
+/// The source Slack deliveries are recorded as: kind `slack-event`, on
+/// [slackPlatform].
+final slackEventSource = RelayedEventSource.of(slackPlatform);
 
 /// The Slack relay's translator: what each delivery is, in the docking
 /// station's terms, from that delivery alone. It describes and decides
@@ -48,7 +53,7 @@ final class SlackEventTranslator implements TranslatesRelayedEvents {
   final relay.SlackDelivery Function(Uint8List bytes) read;
 
   @override
-  RelayedEventSource get source => relay.slackEventSource;
+  RelayedEventSource get source => slackEventSource;
 
   /// [Unreadable] for bytes the relay reads as no delivery Slack sends.
   @override

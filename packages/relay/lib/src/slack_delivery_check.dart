@@ -21,9 +21,6 @@ import 'slack_event_translator.dart';
 
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
-/// The source Slack deliveries are recorded as: kind `slack-event`.
-final slackEventSource = RelayedEventSource.parse('slack')!;
-
 /// The path Slack's Event Subscriptions, Slash Commands and Interactivity all
 /// post to.
 final slackRelayPath = RelayPath.parse('/webhook/slack')!;

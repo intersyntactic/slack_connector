@@ -203,13 +203,14 @@ packages:
     source: hosted
     version: "0.10.0"
   is_node_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_node_vocabulary
-      sha256: "1b4dc782228a9224ba6cf8c6ce9ba8853cd49ace57f153b2a93c4a13ecc664d3"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.0"
+      path: "."
+      ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+      resolved-ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+      url: "https://github.com/intersyntactic/node_vocabulary"
+    source: git
+    version: "0.1.1"
   is_outcome_vocabulary:
     dependency: transitive
     description:
@@ -238,8 +239,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: f1250afe834e694aa9585d0fab7b21695a4626b7
-      resolved-ref: f1250afe834e694aa9585d0fab7b21695a4626b7
+      ref: d5800d164a02b5296dd8f41d1b27a85bfc09d879
+      resolved-ref: d5800d164a02b5296dd8f41d1b27a85bfc09d879
       url: "https://github.com/intersyntactic/relayed_event_vocabulary"
     source: git
     version: "0.13.0"

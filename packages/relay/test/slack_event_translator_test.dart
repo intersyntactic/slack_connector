@@ -86,11 +86,7 @@ Translation translated(
   SlackEventTranslator translator = const SlackEventTranslator(),
 }) => translator
     .translate(
-      RelayedEvent(
-        source: slackEventSource,
-        receivedAt: DateTime.utc(2026, 12, 17),
-        bytes: Uint8List.fromList(bytes),
-      ),
+      RelayedEvent(source: slackEventSource, bytes: Uint8List.fromList(bytes)),
     )
     .items
     .single;

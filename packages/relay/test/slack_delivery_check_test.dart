@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EntryRead, MessageSaid, NothingToAdmit, RelayedDelivery, Translated;
+    show EntryRead, MessageSaid, RelayedEvent, RelayedTranslation;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relay/is_relay.dart';
@@ -364,30 +364,25 @@ void main() {
     }
 
     /// The one entry the relay wrote, read back.
-    RelayedDelivery recorded() {
+    RelayedTranslation recorded() {
       final (kind, entry) = _FakeLogbook.parse(logbook.requests.single);
       expect(kind.name, 'slack-event');
-      return switch (RelayedDelivery.read(ObjectId.of(entry), kind, entry)) {
+      return switch (RelayedTranslation.read(ObjectId.of(entry), kind, entry)) {
         EntryRead(:final value) => value,
         final other => fail('the entry does not read back: $other'),
       };
     }
 
-    test('an app_mention is recorded as slack-event, bytes and all, with '
-        'nothing to admit', () async {
+    test('an app_mention with nothing to admit is answered and records '
+        'nothing', () async {
       final body = mention();
       final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
       expect(status, 200);
-      final entry = recorded();
-      expect(entry.event.bytes, body);
-      expect(
-        entry.translation.translations.items.single,
-        isA<NothingToAdmit>(),
-      );
+      expect(logbook.requests, isEmpty);
     });
 
     test('a message is recorded with what it says, a character no JSON can '
-        'hold replaced there and kept in the bytes', () async {
+        'hold replaced there, named by its bytes\' sha256', () async {
       final body = utf8.encode(
         '{"type":"event_callback","team_id":"$team",'
         '"authorizations":[{"user_id":"U0BOT"}],'
@@ -397,21 +392,26 @@ void main() {
       final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
       expect(status, 200);
       final entry = recorded();
-      expect(entry.event.bytes, body);
-      final said = entry.translation.translations.items.single as Translated;
-      expect((said.event as MessageSaid).node.text.text, 'a�b');
+      expect(
+        '${entry.relayedEventBytesSha256}',
+        '${RelayedEvent(source: slackEventSource, bytes: body).bytesSha256}',
+      );
+      expect((entry.event as MessageSaid).node.text.text, 'a�b');
     });
 
-    test('url_verification answers its challenge once recorded', () async {
-      final body = json({'type': 'url_verification', 'challenge': 'xyz'});
-      final (status, response) = await post(
-        body,
-        signed(body, timestamp: _nowTs()),
-      );
-      expect(status, 200);
-      expect(jsonDecode(response), {'challenge': 'xyz'});
-      expect(logbook.requests, hasLength(1));
-    });
+    test(
+      'url_verification answers its challenge and records nothing',
+      () async {
+        final body = json({'type': 'url_verification', 'challenge': 'xyz'});
+        final (status, response) = await post(
+          body,
+          signed(body, timestamp: _nowTs()),
+        );
+        expect(status, 200);
+        expect(jsonDecode(response), {'challenge': 'xyz'});
+        expect(logbook.requests, isEmpty);
+      },
+    );
 
     test('each relay has its own write-rate bound', () async {
       final other = slackRelayServer(

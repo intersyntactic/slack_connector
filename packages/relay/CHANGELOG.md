@@ -6,6 +6,11 @@
   ^0.13.0 and is_slack_vocabulary ^0.3.0, for r5's post shapes. A
   message's post endpoint is a `PostEndpoint` of platform `slack` pinning
   `channel`, and `thread_ts` outside a DM.
+- On is_relayed_event_vocabulary 0.13.0, the relay records one
+  `slack-event` entry for each event it translated, and nothing for a
+  delivery with nothing to admit: no delivery head, no bytes, no time
+  received. `slackEventSource` is `RelayedEventSource.of(slackPlatform)`,
+  and the translator reads only the delivered bytes.
 - **Breaking:** no longer re-exports is_slack_vocabulary. Import
   `package:is_slack_vocabulary/is_slack_vocabulary.dart` for the Slack ids.
 
