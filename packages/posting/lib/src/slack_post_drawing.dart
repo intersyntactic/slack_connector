@@ -9,6 +9,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostText,
         RefusedToDraw,
         textSlotSources,
+        TextSource,
         WhyNotDrawn;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show EntryId, TrajectoryId;
@@ -44,7 +45,8 @@ AnswerToPostGrant drawSlackPost({
     return refused(WhyNotDrawn.unknownShape);
   }
   final pieces = [
-    for (final source in textSlotSources(shape, content))
+    // Never null: a post's content always has post text.
+    for (final source in textSlotSources(shape, content, TextSource.post)!)
       ..._split(_escaped(source)),
   ];
   if (pieces.length > slackMaxMessagesPerPost) {

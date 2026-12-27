@@ -65,10 +65,12 @@ void main() {
     for (final b in bodies) b.string('text'),
   ];
 
-  test('every shape posts to chat.postMessage on slack.com', () {
+  test('every shape is carried by $slackPostDriver as a chat.postMessage on '
+      'slack.com', () {
     for (final s in SlackPostShape.values) {
+      expect('${s.shape.driver}', slackPostDriver);
       expect(
-        s.shape.address.filledIn((_) => 'x')!.path.value,
+        webRequestsOf(s.shape).address.filledIn((_) => 'x')!.path.value,
         '/api/chat.postMessage',
       );
       expect(SlackPostShape.of(s.shape), s);
@@ -185,19 +187,25 @@ void main() {
         SuccessfulResponse(status(200), body: TextBody(body));
     WebResponse ok(String ts) => answered('{"ok":true,"ts":"$ts"}');
     WebResponse no(String error) => answered('{"ok":false,"error":"$error"}');
-    final rule = SlackPostShape.thread.shape.response;
+    final rule = webRequestsOf(SlackPostShape.thread.shape).response;
 
     /// What [responses] posted, read as the flight director reads them.
     Outcome<List<PostedMessage>> read(List<WebResponse> responses) {
       final c = content(List.filled(responses.length, 'x' * 3999).join('\n'));
-      return GrantToPost.of(
+      final grant = GrantToPost.of(
         shape: SlackPostShape.thread.shape,
         to: inThread,
         asAccount: Account.parse('slack')!,
         trajectory: trajectory,
         content: c,
         drawn: answer(c) as DrawnPost,
-      )!.outcomeOf([for (final r in responses) Ran(r)]);
+      )!;
+      return switch (grant.sending) {
+        final PostSentAsWebRequests web => web.outcomeOf([
+          for (final r in responses) Ran(r),
+        ]),
+        PostBodiesToConversation() => fail('a Slack post is web requests'),
+      };
     }
 
     List<String> ids(List<PostedMessage> posted) => [
@@ -252,8 +260,14 @@ void main() {
           JsonValue.decode(jsonEncode(s.shape.toJson())),
         );
         expect(back.id, s.shape.id);
-        expect(back.response, rule);
+        expect(webRequestsOf(back).response, rule);
       }
     });
   });
 }
+
+/// How [shape] is posted, which for every Slack shape is web requests.
+PostAsWebRequests webRequestsOf(PostShape shape) => switch (shape.delivery) {
+  final PostAsWebRequests web => web,
+  BodiesToPinnedConversation() => fail('a Slack shape posts web requests'),
+};

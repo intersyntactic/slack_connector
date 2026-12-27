@@ -7,6 +7,10 @@ Each version is tagged `is_slack_vocabulary-vX.Y.Z`, annotated, on main.
 - Requires is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
   ^0.14.0: a post is checked against
   a post shape, data Nick signs off.
+- **Each shape names its driver, `slackPostDriver` (`web-driver`)**, the
+  web request driver that holds the bot token. Its address and reading rule
+  sit under `webRequests`, and its text slot reads `source: post`, as
+  is_conversation_vocabulary 0.17.0 requires.
 - **`SlackPostShape`**: Slack's four shapes, a thread's and a DM's, each
   with link previews off (`unfurl_links` and `unfurl_media` false) or on.
   `json` is the data that is signed off; `shape` is it read back; `of`

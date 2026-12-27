@@ -32,6 +32,10 @@ PostEndpoint slackPostEndpoint(SlackChannelId channel, {SlackTs? thread}) =>
       slackThreadPin: ?thread?.toString(),
     })!; // a Slack id is never empty and JSON carries it
 
+/// The driver that carries Slack's posts: it holds the bot token and sends
+/// each `chat.postMessage`. Signed off with each shape.
+const slackPostDriver = 'web-driver';
+
 /// The most messages one post to Slack goes out as. Each is a
 /// `chat.postMessage` sent on its own, and Slack may refuse one partway
 /// through, so a runaway post is refused rather than sent as hundreds.
@@ -73,11 +77,15 @@ enum SlackPostShape {
   /// This shape as JSON, the data Nick signs off.
   JsonObject get json => JsonObject.of({
     'platform': slackPlatform.value,
-    'address': {
-      'base': {'literal': 'https://slack.com/api/'},
-      'segments': [
-        {'literal': 'chat.postMessage'},
-      ],
+    'driver': slackPostDriver,
+    'webRequests': {
+      'address': {
+        'base': {'literal': 'https://slack.com/api/'},
+        'segments': [
+          {'literal': 'chat.postMessage'},
+        ],
+      },
+      'response': _readingRule.toJson(),
     },
     'escapeTables': {
       'slack': {'&': '&amp;', '<': '&lt;', '>': '&gt;'},
@@ -92,6 +100,7 @@ enum SlackPostShape {
               'escape': 'slack',
               'maxLength': slackMaxTextLength,
               'nonEmpty': true,
+              'source': 'post',
             },
           },
           'unfurl_links': {'literal': linkPreviews},
@@ -101,7 +110,6 @@ enum SlackPostShape {
     },
     'body': 'message',
     'maxRequestsPerPost': slackMaxMessagesPerPost,
-    'response': _readingRule.toJson(),
   });
 
   /// This shape, read from [json] as the flight director reads it.
