@@ -173,8 +173,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: f52d26f2e248590ddba6d154a8ba61773c7fe968
-      resolved-ref: f52d26f2e248590ddba6d154a8ba61773c7fe968
+      ref: "894e9a57fffb4b6ede845564c394b7361591dcd3"
+      resolved-ref: "894e9a57fffb4b6ede845564c394b7361591dcd3"
       url: "https://github.com/intersyntactic/conversation_vocabulary"
     source: git
     version: "0.17.0"
@@ -240,8 +240,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "5f9c4c56768f0bc438c100fa5c74b235945f1093"
-      resolved-ref: "5f9c4c56768f0bc438c100fa5c74b235945f1093"
+      ref: bdacacebf99884305f60cd3a05b3a61ee271ae26
+      resolved-ref: bdacacebf99884305f60cd3a05b3a61ee271ae26
       url: "https://github.com/intersyntactic/relayed_event_vocabulary"
     source: git
     version: "0.13.0"

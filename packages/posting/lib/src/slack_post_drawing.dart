@@ -1,8 +1,13 @@
+import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AnswerToPostGrant,
+        ApprovalCardContent,
+        ApprovedText,
+        CardSecretNode,
         DrawnPost,
         drawFromShape,
+        EscapeTableName,
         PostContent,
         PostEndpoint,
         PostShape,
@@ -29,43 +34,148 @@ import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 /// [slackMaxTextLength] code units, at a line break where there is one,
 /// then a space, and never inside an escape or a character. A piece that is blank, as [PostText.parse] means it, is not sent,
 /// so the only text lost is text nobody can see.
+///
+/// An approval card is drawn only under one of [SlackApprovalCardShape]'s,
+/// in one message with each text whole; it is refused `tooLong` when a text,
+/// escaped, passes its limit in [slackCardMaxLengths]. Each button holds a
+/// mark, which the grant replaces with that button's secret.
 AnswerToPostGrant drawSlackPost({
   required TrajectoryId trajectory,
   required EntryId post,
   required PostShape shape,
   required PostEndpoint to,
-  required PostContent content,
+  required ApprovedText content,
 }) {
   RefusedToDraw refused(WhyNotDrawn why) =>
       RefusedToDraw(trajectory: trajectory, post: post, why: why);
 
-  if (SlackPostShape.of(shape) == null ||
+  final isSlacks = switch (content) {
+    PostContent() => SlackPostShape.of(shape) != null,
+    ApprovalCardContent() => SlackApprovalCardShape.of(shape) != null,
+  };
+  if (!isSlacks ||
       to.platform != shape.platform ||
       !shape.admitsPins(to.pinMap)) {
     return refused(WhyNotDrawn.unknownShape);
   }
+  final bodies = switch (content) {
+    PostContent() => _messages(trajectory, shape, to, content),
+    ApprovalCardContent() => _card(shape, to, content),
+  };
+  if (bodies == null) return refused(WhyNotDrawn.tooLong);
+  return DrawnPost.of(
+    trajectory: trajectory,
+    post: post,
+    bodies: bodies,
+  )!; // a card is one body, and post text leaves at least one piece
+}
+
+/// [content]'s messages; null when there would be more than
+/// [slackMaxMessagesPerPost].
+List<JsonObject>? _messages(
+  TrajectoryId trajectory,
+  PostShape shape,
+  PostEndpoint to,
+  PostContent content,
+) {
   final pieces = [
     // Never null: a post's content always has post text.
     for (final source in textSlotSources(shape, content, TextSource.post)!)
       ..._split(_escaped(source)),
   ];
-  if (pieces.length > slackMaxMessagesPerPost) {
-    return refused(WhyNotDrawn.tooLong);
-  }
-  return DrawnPost.of(
-    trajectory: trajectory,
-    post: post,
-    bodies: [
-      for (final piece in pieces)
-        drawFromShape(
-          shape: shape,
-          to: to,
-          trajectory: trajectory,
-          text: PostText.parse(_unescaped(piece))!, // _split keeps no blank
-        )!, // the shape admits [to], and a piece fits its slot
-    ],
-  )!; // post text is never blank, so the text leaves at least one piece
+  if (pieces.length > slackMaxMessagesPerPost) return null;
+  return [
+    for (final piece in pieces)
+      drawFromShape(
+        shape: shape,
+        to: to,
+        trajectory: trajectory,
+        text: PostText.parse(_unescaped(piece))!, // _split keeps no blank
+      )!, // the shape admits [to], and a piece fits its slot
+  ];
 }
+
+/// [content]'s one message; null when a text is longer than its slot.
+List<JsonObject>? _card(
+  PostShape shape,
+  PostEndpoint to,
+  ApprovalCardContent content,
+) {
+  String? shown(TextSource source, String table, int maxLength) {
+    final text = shape.escapeTables[EscapeTableName.parse(table)!]!
+        .escape(textSlotSources(shape, content, source)!.single)
+        .text; // a card shape holds both tables, and a card every source
+    return text.length > maxLength ? null : text;
+  }
+
+  final whatItDoes = shown(
+    TextSource.whatItDoes,
+    slackCardExactTable,
+    slackCardMaxLengths.whatItDoes,
+  );
+  final change = shown(
+    TextSource.change,
+    slackCardExactTable,
+    slackCardMaxLengths.change,
+  );
+  final why = shown(
+    TextSource.why,
+    slackCardReasonTable,
+    slackCardMaxLengths.why,
+  );
+  if (whatItDoes == null || change == null || why == null) return null;
+  return [
+    JsonObject.of({
+      for (final MapEntry(:key, :value) in to.pinMap.entries) key.value: value,
+      'text': slackCardNotification,
+      'unfurl_links': false,
+      'unfurl_media': false,
+      'blocks': [
+        _heading(slackCardHeadings.whatItDoes),
+        _richText('rich_text_section', whatItDoes),
+        _heading(slackCardHeadings.change),
+        _richText('rich_text_preformatted', change),
+        _heading(slackCardHeadings.why),
+        _richText('rich_text_quote', why),
+        {
+          'type': 'actions',
+          'elements': [
+            for (final b in SlackCardButton.values)
+              {
+                'type': 'button',
+                'action_id': '${b.actionId}',
+                'text': _plainText(b.label),
+                'value': CardSecretNode(b.button).mark,
+              },
+          ],
+        },
+      ],
+    }),
+  ];
+}
+
+Map<String, Object?> _plainText(String text) => {
+  'type': 'plain_text',
+  'text': text,
+  'emoji': false,
+};
+
+Map<String, Object?> _heading(String text) => {
+  'type': 'header',
+  'text': _plainText(text),
+};
+
+Map<String, Object?> _richText(String element, String text) => {
+  'type': 'rich_text',
+  'elements': [
+    {
+      'type': element,
+      'elements': [
+        {'type': 'text', 'text': text},
+      ],
+    },
+  ],
+};
 
 /// [text] with Slack's three control characters escaped.
 String _escaped(String text) => text

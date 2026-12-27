@@ -78,15 +78,7 @@ enum SlackPostShape {
   JsonObject get json => JsonObject.of({
     'platform': slackPlatform.value,
     'driver': slackPostDriver,
-    'webRequests': {
-      'address': {
-        'base': {'literal': 'https://slack.com/api/'},
-        'segments': [
-          {'literal': 'chat.postMessage'},
-        ],
-      },
-      'response': _readingRule.toJson(),
-    },
+    'webRequests': slackChatPostMessageJson,
     'escapeTables': {
       'slack': {'&': '&amp;', '<': '&lt;', '>': '&gt;'},
     },
@@ -127,6 +119,18 @@ enum SlackPostShape {
     return null;
   }
 }
+
+/// A shape's `webRequests` for `chat.postMessage`: its address, and how its
+/// answer is read. For this package's shapes alone.
+final slackChatPostMessageJson = <String, Object?>{
+  'address': {
+    'base': {'literal': 'https://slack.com/api/'},
+    'segments': [
+      {'literal': 'chat.postMessage'},
+    ],
+  },
+  'response': _readingRule.toJson(),
+};
 
 /// How Slack's answer to `chat.postMessage` is read: a 429, or `"ok":
 /// false` with one of [_refusals], posted nothing; an answer with a `ts`
