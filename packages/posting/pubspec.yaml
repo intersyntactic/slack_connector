@@ -1,6 +1,6 @@
 name: is_slack_posting
 description: >
-  The agent's posts to Slack: each granted post drawn as the escaped bodies
+  The agent's posts to Slack: each post drawn as the escaped bodies
   of chat.postMessage requests, checked by the flight director against
   Slack's post shape, or refused when it doesn't fit.
 version: 0.3.0

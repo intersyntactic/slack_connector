@@ -1,6 +1,6 @@
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
-        AnswerToPostGrant,
+        AnswerToDrawingRequest,
         DrawnPost,
         drawFromShape,
         PostContent,
@@ -16,7 +16,7 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
 /// The bodies of the `chat.postMessage` requests that post [content] to
-/// [to] under [shape], for the post granted at [post] in [trajectory]; or
+/// [to] under [shape], for the [drawingRequest] in [trajectory]; or
 /// a refusal when [shape] is none of [SlackPostShape]'s for [to]'s pins
 /// (`unknownShape`), or the post would take more than
 /// [slackMaxMessagesPerPost] messages (`tooLong`).
@@ -29,15 +29,18 @@ import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 /// [slackMaxTextLength] code units, at a line break where there is one,
 /// then a space, and never inside an escape or a character. A piece that is blank, as [PostText.parse] means it, is not sent,
 /// so the only text lost is text nobody can see.
-AnswerToPostGrant drawSlackPost({
+AnswerToDrawingRequest drawSlackPost({
   required TrajectoryId trajectory,
-  required EntryId post,
+  required EntryId drawingRequest,
   required PostShape shape,
   required PostEndpoint to,
   required PostContent content,
 }) {
-  RefusedToDraw refused(WhyNotDrawn why) =>
-      RefusedToDraw(trajectory: trajectory, post: post, why: why);
+  RefusedToDraw refused(WhyNotDrawn why) => RefusedToDraw(
+    trajectory: trajectory,
+    drawingRequest: drawingRequest,
+    why: why,
+  );
 
   if (SlackPostShape.of(shape) == null ||
       to.platform != shape.platform ||
@@ -54,7 +57,7 @@ AnswerToPostGrant drawSlackPost({
   }
   return DrawnPost.of(
     trajectory: trajectory,
-    post: post,
+    drawingRequest: drawingRequest,
     bodies: [
       for (final piece in pieces)
         drawFromShape(

@@ -2,7 +2,7 @@
 
 How the agent's posts reach people in Slack, described and never sent:
 
-- `drawSlackPost` draws a granted post as the bodies of `chat.postMessage`
+- `drawSlackPost` draws a post as the bodies of `chat.postMessage`
   requests, escaped so they ping no one, for the flight director to check
   against Slack's post shape (`is_slack_vocabulary`'s `SlackPostShape`)
   and a web driver to sign and send. A post it can't draw, such as one
