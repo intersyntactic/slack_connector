@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// director: every post drawn here is one `GrantToPost.of` grants.
 void main() {
   final trajectory = TrajectoryId.startedBy(fixtureEntryId('seed'));
-  final post = fixtureEntryId('allowed post');
+  final drawingRequest = fixtureEntryId('allowed post');
   final inThread = slackPostEndpoint(
     SlackChannelId.parse('C0DEPLOYS')!,
     thread: SlackTs.parse('1800000001.000100'),
@@ -27,13 +27,13 @@ void main() {
     footer: footer == null ? null : PostText.parse(footer),
   );
 
-  AnswerToPostGrant answer(
+  AnswerToDrawingRequest answer(
     PostContent c, {
     SlackPostShape shape = SlackPostShape.thread,
     PostEndpoint? to,
   }) => drawSlackPost(
     trajectory: trajectory,
-    post: post,
+    drawingRequest: drawingRequest,
     shape: shape.shape,
     to: to ?? inThread,
     content: c,
@@ -129,7 +129,7 @@ void main() {
     ]) {
       final answer = drawSlackPost(
         trajectory: trajectory,
-        post: post,
+        drawingRequest: drawingRequest,
         shape: shape,
         to: to,
         content: content('hi'),

@@ -22,7 +22,7 @@ dependency_overrides:
   is_conversation_vocabulary:
     git:
       url: https://github.com/intersyntactic/conversation_vocabulary
-      ref: dd22a7b37496f3237d3dc3f4af6f549b879b6915
+      ref: 3a41106cb2371ccb8258d6864816b1392d3d9d21
   is_node_vocabulary:
     git:
       url: https://github.com/intersyntactic/node_vocabulary

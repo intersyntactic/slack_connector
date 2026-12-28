@@ -1,7 +1,7 @@
 import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
-        AnswerToPostGrant,
+        AnswerToDrawingRequest,
         ApprovalCardContent,
         ApprovedText,
         CardSecretNode,
@@ -21,7 +21,7 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
 /// The bodies of the `chat.postMessage` requests that post [content] to
-/// [to] under [shape], for the post granted at [post] in [trajectory]; or
+/// [to] under [shape], for the [drawingRequest] in [trajectory]; or
 /// a refusal when [shape] is none of [SlackPostShape]'s for [to]'s pins
 /// (`unknownShape`), or the post would take more than
 /// [slackMaxMessagesPerPost] messages (`tooLong`).
@@ -39,15 +39,18 @@ import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 /// in one message with each text whole; it is refused `tooLong` when a text,
 /// escaped, passes its limit in [slackCardMaxLengths]. Each button holds a
 /// mark, which the grant replaces with that button's secret.
-AnswerToPostGrant drawSlackPost({
+AnswerToDrawingRequest drawSlackPost({
   required TrajectoryId trajectory,
-  required EntryId post,
+  required EntryId drawingRequest,
   required PostShape shape,
   required PostEndpoint to,
   required ApprovedText content,
 }) {
-  RefusedToDraw refused(WhyNotDrawn why) =>
-      RefusedToDraw(trajectory: trajectory, post: post, why: why);
+  RefusedToDraw refused(WhyNotDrawn why) => RefusedToDraw(
+    trajectory: trajectory,
+    drawingRequest: drawingRequest,
+    why: why,
+  );
 
   final isSlacks = switch (content) {
     PostContent() => SlackPostShape.of(shape) != null,
@@ -65,7 +68,7 @@ AnswerToPostGrant drawSlackPost({
   if (bodies == null) return refused(WhyNotDrawn.tooLong);
   return DrawnPost.of(
     trajectory: trajectory,
-    post: post,
+    drawingRequest: drawingRequest,
     bodies: bodies,
   )!; // a card is one body, and post text leaves at least one piece
 }

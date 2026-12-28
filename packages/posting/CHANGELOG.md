@@ -9,8 +9,8 @@ Each version is tagged `is_slack_posting-vX.Y.Z`, annotated, on main.
   message, or refuses it `tooLong` when a text doesn't fit its slot whole.
 - Requires is_conversation_vocabulary ^0.17.0, is_web_request_vocabulary
   ^0.15.0 and is_slack_vocabulary ^0.3.0.
-- **`drawSlackPost`** replaces `SlackPostRequests`. It answers a granted
-  post with a `DrawnPost`, each body `drawFromShape`'s for one piece, or
+- **`drawSlackPost`** replaces `SlackPostRequests`. It answers a request
+  to draw a post with a `DrawnPost`, each body `drawFromShape`'s for one piece, or
   a `RefusedToDraw`: `unknownShape` for a shape that isn't one of
   `SlackPostShape`'s for the endpoint's pins, `tooLong` for a post that
   would take more than 10 messages. The reading rule moved into the shape.

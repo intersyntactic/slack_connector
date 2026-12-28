@@ -5,9 +5,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
 import 'slack_ids.dart' show SlackActionId;
 import 'slack_post_shape.dart';
 
-/// What keeps a character apart from the next, unseen, in the agent's reason.
-/// It takes no part in the order words are shown in, so a reason in Arabic or
-/// Hebrew reads as its writer meant.
+/// What keeps a character apart from the next, unseen. It takes no part in
+/// the order words are shown in.
 ///
 /// Slack may read `&lt;`, `<!date^...>`, `:emoji:`, `@here` or `~struck~` as
 /// something other than its characters. A character that isn't part of what
@@ -15,11 +14,8 @@ import 'slack_post_shape.dart';
 /// one of their own as a mark.
 const _zeroWidthSpace = '\u200b';
 
-/// [_zeroWidthSpace]'s part in the account and the action, where it is also
-/// what keeps words in the order they are in. Two Arabic or Hebrew words, or
-/// numbers after one, are shown in each other's place across a space,
-/// punctuation or a zero-width space; this reads left to right, so they
-/// aren't.
+/// What starts each line after the first left to right, whatever it starts
+/// with. Within a line, `ApprovalCardContent` keeps words in order itself.
 const _leftToRightMark = '\u200e';
 
 /// The escape table for the agent's reason on a card: each punctuation
@@ -27,15 +23,12 @@ const _leftToRightMark = '\u200e';
 const slackCardReasonTable = 'reason';
 
 /// The escape table for a card's account and action, which must read exactly
-/// as written, in order: each punctuation character and space is kept apart
-/// from the next, and each digit from the one before, so no words or numbers
-/// swap places and no run of spaces shrinks to one; each line end is marked `↵`, so a value can't pass for a line of its
-/// own, and the next line starts left to right; and a `↵` in the text is
-/// shown by its code point, so it can't pass for a line end.
+/// as written: each punctuation character and space is kept apart from the
+/// next, so no run of spaces shrinks to one; each line end is marked `↵`, so
+/// a value can't pass for a line of its own; and a `↵` in the text is shown
+/// by its code point, so it can't pass for a line end.
 ///
-/// A text's first line must start with a left-to-right character of its own,
-/// and a symbol or digit this doesn't list can still show out of place beside
-/// Arabic or Hebrew words.
+/// A text's first line must start with a left-to-right letter of its own.
 const slackCardExactTable = 'exact';
 
 /// The `block_id` of a card's buttons in a DM. In a thread it is the thread's
@@ -110,21 +103,11 @@ enum SlackApprovalCardShape {
     'driver': slackPostDriver,
     'webRequests': slackChatPostMessageJson,
     'escapeTables': {
-      slackCardReasonTable: _punctuationThen(_zeroWidthSpace),
+      slackCardReasonTable: _keptApart,
       slackCardExactTable: {
-        ..._punctuationThen(_leftToRightMark),
-        // Both marks: a browser joins spaces across a left-to-right mark.
-        ' ': ' $_zeroWidthSpace$_leftToRightMark',
-        for (final digit in _digitsFrom([0x30, 0x6f0]))
-          digit: '$_leftToRightMark$digit',
-        // These, and the separators written inside such a number, take their
-        // place from the word after them too.
-        for (final digit in [
-          ..._digitsFrom([0x660]),
-          '\u066b',
-          '\u066c',
-        ])
-          digit: '$_leftToRightMark$digit$_leftToRightMark',
+        ..._keptApart,
+        // A browser shows a run of spaces as one.
+        ' ': ' $_zeroWidthSpace',
         '\n': '↵\n$_leftToRightMark',
         '↵': '⟨U+21B5⟩',
       },
@@ -205,29 +188,21 @@ enum SlackApprovalCardShape {
   }
 }
 
-/// Each ASCII punctuation character, and the commonest others, followed by
-/// [mark].
-Map<String, String> _punctuationThen(String mark) => {
+/// Each ASCII punctuation character, and the commonest others, followed by a
+/// [_zeroWidthSpace].
+final _keptApart = {
   for (final c in [
     for (var code = 0x21; code < 0x7f; code++)
       if (!_letterOrDigit.hasMatch(String.fromCharCode(code)))
         String.fromCharCode(code),
     // Latin punctuation and symbols, and arrows; then the Arabic comma
-    // and percent sign. Arabic's and Hebrew's other marks are read as letters
-    // of the words they join, so need nothing.
+    // and percent sign.
     ...'¡¢£¤¥¦§¨©«¬®¯°±´¶·¸»¿×÷‐‑‒–—―‘’‚“”„†‡•…‰‹›⁄€№™←↑→↓↔⇐⇒⇔−∞≈≠≤≥'.split(''),
     '\u060c',
     '\u066a',
   ])
-    c: '$c$mark',
+    c: '$c$_zeroWidthSpace',
 };
-
-/// The ten digits from each of [zeros], whose place is otherwise taken from
-/// the word before them.
-List<String> _digitsFrom(List<int> zeros) => [
-  for (final zero in zeros)
-    for (var digit = 0; digit < 10; digit++) String.fromCharCode(zero + digit),
-];
 
 final _letterOrDigit = RegExp(r'[A-Za-z0-9]');
 

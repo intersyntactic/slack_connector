@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// flight director's check grants the card drawn here and nothing near it.
 void main() {
   final trajectory = TrajectoryId.startedBy(fixtureEntryId('seed'));
-  final post = fixtureEntryId('allowed card');
+  final drawingRequest = fixtureEntryId('allowed card');
   final inThread = slackPostEndpoint(
     SlackChannelId.parse('C0DEPLOYS')!,
     thread: SlackTs.parse('1800000001.000100'),
@@ -36,13 +36,13 @@ void main() {
     change: PostText.parse(change)!,
   );
 
-  AnswerToPostGrant answer(
+  AnswerToDrawingRequest answer(
     ApprovedText content, {
     PostShape? shape,
     PostEndpoint? to,
   }) => drawSlackPost(
     trajectory: trajectory,
-    post: post,
+    drawingRequest: drawingRequest,
     shape: shape ?? SlackApprovalCardShape.thread.shape,
     to: to ?? inThread,
     content: content,
@@ -69,7 +69,11 @@ void main() {
     trajectory: trajectory,
     content: content,
     cardSecrets: secrets,
-    drawn: DrawnPost.of(trajectory: trajectory, post: post, bodies: [body])!,
+    drawn: DrawnPost.of(
+      trajectory: trajectory,
+      drawingRequest: drawingRequest,
+      bodies: [body],
+    )!,
   );
 
   /// The one request body [grant] sends, as Slack reads it.
@@ -182,13 +186,7 @@ void main() {
     final shown = texts(drawn(c));
     final exact = [
       'a',
-      for (final c in ascii)
-        if (c == ' ')
-          ' \u200b\u200e'
-        else if (RegExp('[0-9]').hasMatch(c))
-          '\u200e$c'
-        else
-          lettersAndDigits.hasMatch(c) ? c : '$c\u200e',
+      for (final c in ascii) lettersAndDigits.hasMatch(c) ? c : '$c\u200b',
     ].join();
     expect(shown.account, exact);
     expect(shown.action, exact);
@@ -202,13 +200,16 @@ void main() {
     );
   });
 
-  test('a number is kept from the word it touches, on either side', () {
+  test('words written right to left keep their order in the action', () {
     for (final (written, shown) in [
-      ('xא10', 'xא\u200e1\u200e0'),
-      ('x10א', 'x\u200e1\u200e0א'),
-      ('xع٣ع', 'xع\u200e٣\u200eع'),
+      ('xא ב', 'xא\u200e \u200bב\u200e'),
+      ('xא😀ב', 'xא\u200e😀ב\u200e'),
+      ('xא10', 'xא\u200e10'),
+      ('xع٣ع', 'xع\u200e٣\u200eع\u200e'),
     ]) {
-      expect(texts(drawn(card(change: written))).action, shown);
+      final c = card(change: written);
+      expect(texts(drawn(c)).action, shown);
+      expect(granted(c, drawn(c)), isNotNull);
     }
   });
 
@@ -218,7 +219,7 @@ void main() {
       final c = card(change: 'a  b\nא↵d');
       expect(
         texts(drawn(c)).action,
-        'a \u200b\u200e \u200b\u200eb↵\n\u200eא⟨U+21B5⟩d',
+        'a \u200b \u200bb↵\n\u200eא\u200e⟨U+21B5⟩d',
       );
       expect(granted(c, drawn(c)), isNotNull);
     },
