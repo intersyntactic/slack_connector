@@ -5,7 +5,7 @@ Each version is tagged `is_slack_vocabulary-vX.Y.Z`, annotated, on main.
 ## 0.3.0
 
 - Requires is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
-  ^0.14.0: a post is checked against
+  ^0.15.0: a post is checked against
   a post shape, data Nick signs off.
 - **Each shape names its driver, `slackPostDriver` (`web-driver`)**, the
   web request driver that holds the bot token. Its address and reading rule
