@@ -12,7 +12,8 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
 /// The wire contract with Slack's `chat.postMessage`, and with the flight
-/// director: every post drawn here is one `GrantToPost.of` grants.
+/// director: every post drawn here is one `OrdinaryPostGrant.of` grants, and
+/// what is compared is the message it sends.
 void main() {
   final trajectory = TrajectoryId.startedBy(fixtureEntryId('seed'));
   final drawingRequest = fixtureEntryId('allowed post');
@@ -39,8 +40,7 @@ void main() {
     content: c,
   );
 
-  /// The bodies drawn for [text], after the flight director's check has
-  /// granted them.
+  /// The messages the flight director sends for what is drawn for [text].
   List<JsonObject> granted(
     String text, {
     String? footer,
@@ -48,17 +48,20 @@ void main() {
     PostEndpoint? to,
   }) {
     final c = content(text, footer: footer);
-    final drawn = answer(c, shape: shape, to: to) as DrawnPost;
-    final grant = GrantToPost.of(
+    final grant = OrdinaryPostGrant.of(
       shape: shape.shape,
       to: to ?? inThread,
       asAccount: Account.parse('slack')!,
       trajectory: trajectory,
-      content: c,
-      drawn: drawn,
+      drawn: answer(c, shape: shape, to: to) as DrawnPost,
     );
-    expect(grant, isNotNull, reason: 'the flight director refused it');
-    return drawn.bodies;
+    return [
+      for (final request in webSending(grant!).requests)
+        switch (request.proposed.body) {
+          TextRequestBody(:final text) => JsonObject.decode(text),
+          BuiltFile() || null => fail('a post is sent as text'),
+        },
+    ];
   }
 
   List<String> texts(List<JsonObject> bodies) => [
@@ -113,11 +116,14 @@ void main() {
   });
 
   test('a shape for other pins, or not Slack\'s, is refused', () {
-    final notSlacks = PostShape.fromJson(
-      JsonValue.parse(
-        SlackPostShape.thread.json.withFields({'maxRequestsPerPost': 9}),
-      ),
-    );
+    final slacks = SlackPostShape.thread.shape;
+    final notSlacks = OrdinaryPostShape.of(
+      platform: slacks.platform,
+      driver: slacks.driver,
+      delivery: slacks.delivery,
+      body: slacks.body,
+      maxRequestsPerPost: 9,
+    )!;
     final whatsApp = PostEndpoint.of(PlatformName.parse('whatsapp')!, {
       slackChannelPin: 'C0DEPLOYS',
     })!;
@@ -134,7 +140,7 @@ void main() {
         to: to,
         content: content('hi'),
       );
-      expect((answer as RefusedToDraw).why, WhyNotDrawn.unknownShape);
+      expect((answer as RefusedToDraw).why, const UnknownShape());
     }
   });
 
@@ -159,7 +165,7 @@ void main() {
     expect(ts.join(), '${'y' * 3998}&amp;😀${'z' * 10}');
   });
 
-  test('a carriage return is sent as the line feed it is approved as', () {
+  test('a carriage return is sent as a line feed', () {
     expect(texts(granted('a\r\nb\rc')), ['a\nb\nc']);
   });
 
@@ -174,8 +180,12 @@ void main() {
     String lines(int n) => List.filled(n, 'x' * 3999).join('\n');
     expect(texts(granted(lines(10))).length, 10);
     expect(texts(granted(lines(9), footer: 'f')).length, 10);
-    for (final c in [content(lines(11)), content(lines(10), footer: 'f')]) {
-      expect((answer(c) as RefusedToDraw).why, WhyNotDrawn.tooLong);
+    for (final (c, messages) in [
+      (content(lines(11)), 11),
+      (content(lines(10), footer: 'f'), 11),
+      (content(lines(140)), 140),
+    ]) {
+      expect((answer(c) as RefusedToDraw).why, TooManyMessages.of(messages));
     }
   });
 
@@ -192,20 +202,14 @@ void main() {
     /// What [responses] posted, read as the flight director reads them.
     Outcome<List<PostedMessage>> read(List<WebResponse> responses) {
       final c = content(List.filled(responses.length, 'x' * 3999).join('\n'));
-      final grant = GrantToPost.of(
+      final grant = OrdinaryPostGrant.of(
         shape: SlackPostShape.thread.shape,
         to: inThread,
         asAccount: Account.parse('slack')!,
         trajectory: trajectory,
-        content: c,
         drawn: answer(c) as DrawnPost,
       )!;
-      return switch (grant.sending) {
-        final PostSentAsWebRequests web => web.outcomeOf([
-          for (final r in responses) Ran(r),
-        ]),
-        PostBodiesToConversation() => fail('a Slack post is web requests'),
-      };
+      return webSending(grant).outcomeOf([for (final r in responses) Ran(r)]);
     }
 
     List<String> ids(List<PostedMessage> posted) => [
@@ -265,6 +269,12 @@ void main() {
     });
   });
 }
+
+/// The web requests [grant] is sent as.
+PostSentAsWebRequests webSending(GrantToPost grant) => switch (grant.sending) {
+  final PostSentAsWebRequests web => web,
+  PostBodiesToConversation() => fail('a Slack post is web requests'),
+};
 
 /// How [shape] is posted, which for every Slack shape is web requests.
 PostAsWebRequests webRequestsOf(PostShape shape) => switch (shape.delivery) {

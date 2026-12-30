@@ -1,38 +1,40 @@
+import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AnswerToDrawingRequest,
         DrawnPost,
-        drawFromShape,
+        MessageContents,
+        OrdinaryPostShape,
         PostContent,
         PostEndpoint,
-        PostShape,
         PostText,
         RefusedToDraw,
-        textSlotSources,
-        TextSource,
-        WhyNotDrawn;
+        TooManyMessages,
+        UnknownShape,
+        WhyNotDrawn,
+        withLineFeeds;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show EntryId, TrajectoryId;
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
-/// The bodies of the `chat.postMessage` requests that post [content] to
-/// [to] under [shape], for the [drawingRequest] in [trajectory]; or
-/// a refusal when [shape] is none of [SlackPostShape]'s for [to]'s pins
-/// (`unknownShape`), or the post would take more than
-/// [slackMaxMessagesPerPost] messages (`tooLong`).
+/// What goes in [slackTextPlace] in each message that posts [content] to [to]
+/// under [shape], for the [drawingRequest] in [trajectory]; or a refusal when
+/// [shape] is none of [SlackPostShape]'s for [to]'s pins ([UnknownShape]), or
+/// when the post would take more messages than it allows ([TooManyMessages]).
 ///
-/// Each body is [drawFromShape]'s: the shape's template filled in with
-/// [to]'s pins, one piece of text, and the shape's literals. Each of
-/// [textSlotSources] (the text and the footer apart, or joined when the
-/// shape has a footer join) is escaped (`&`, `<`, `>`), so a post never
-/// mentions anyone or the channel, and split into pieces of at most
-/// [slackMaxTextLength] code units, at a line break where there is one,
-/// then a space, and never inside an escape or a character. A piece that is blank, as [PostText.parse] means it, is not sent,
-/// so the only text lost is text nobody can see.
+/// The text, then the footer in a message of its own, are each escaped (`&`,
+/// `<`, `>`), so a post never mentions anyone or the channel, and split into
+/// pieces of at most [slackMaxTextLength] code units, at a line break where
+/// there is one, then a space, and never inside an escape or a character. A
+/// piece that is blank, as [PostText.parse] means it, is not sent, so the
+/// only text lost is text nobody can see. Each `\r\n` or lone `\r` is sent
+/// as `\n`.
+///
+/// Nothing checks what this gives, so it adds nothing to the agent's words.
 AnswerToDrawingRequest drawSlackPost({
   required TrajectoryId trajectory,
   required EntryId drawingRequest,
-  required PostShape shape,
+  required OrdinaryPostShape shape,
   required PostEndpoint to,
   required PostContent content,
 }) {
@@ -42,32 +44,25 @@ AnswerToDrawingRequest drawSlackPost({
     why: why,
   );
 
-  if (SlackPostShape.of(shape) == null ||
-      to.platform != shape.platform ||
-      !shape.admitsPins(to.pinMap)) {
-    return refused(WhyNotDrawn.unknownShape);
+  if (SlackPostShape.of(shape) == null || !shape.admits(to)) {
+    return refused(const UnknownShape());
   }
   final pieces = [
-    // Never null: a post's content always has post text.
-    for (final source in textSlotSources(shape, content, TextSource.post)!)
-      ..._split(_escaped(source)),
+    for (final source in [content.text, ?content.footer])
+      ..._split(_escaped(withLineFeeds(source.value))),
   ];
-  if (pieces.length > slackMaxMessagesPerPost) {
-    return refused(WhyNotDrawn.tooLong);
+  if (pieces.length > shape.maxRequestsPerPost) {
+    // Not null: a shape allows at least one, so this is two or more.
+    return refused(TooManyMessages.of(pieces.length)!);
   }
   return DrawnPost.of(
     trajectory: trajectory,
     drawingRequest: drawingRequest,
-    bodies: [
+    contents: [
       for (final piece in pieces)
-        drawFromShape(
-          shape: shape,
-          to: to,
-          trajectory: trajectory,
-          text: PostText.parse(_unescaped(piece))!, // _split keeps no blank
-        )!, // the shape admits [to], and a piece fits its slot
+        MessageContents({slackTextPlace: JsonValue.parse(piece)}),
     ],
-  )!; // post text is never blank, so the text leaves at least one piece
+  )!; // post text leaves at least one piece
 }
 
 /// [text] with Slack's three control characters escaped.
@@ -75,16 +70,6 @@ String _escaped(String text) => text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
-
-/// [escaped] as the text it was escaped from. Exact for a piece of
-/// [_escaped] text, which a split never cuts inside an escape.
-String _unescaped(String escaped) =>
-    escaped.replaceAllMapped(_escape, (m) => _escapedFrom[m[0]]!);
-
-/// Each of Slack's escapes and the character it stands for.
-const _escapedFrom = {'&amp;': '&', '&lt;': '<', '&gt;': '>'};
-
-final _escape = RegExp('&amp;|&lt;|&gt;');
 
 /// [text] in pieces of at most [slackMaxTextLength] code units, none of
 /// them blank as [PostText.parse] means it.
