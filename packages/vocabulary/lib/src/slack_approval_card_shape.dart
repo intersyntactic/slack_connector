@@ -29,12 +29,15 @@ const _exactTable = 'exact';
 /// a press names the thread its message is in.
 const slackCardBlockIdInDm = 'approval_card_in_dm';
 
-/// The most UTF-16 code units of a value one block shows, once escaped: the
-/// most Slack takes in a section. A longer value goes over several blocks.
+/// The most UTF-16 code units of a value one block shows, once escaped and
+/// with its places to wrap: the most Slack takes in a section. A longer value
+/// goes over several blocks.
 const slackCardBlockMaxLength = 3000;
 
-/// The most UTF-16 code units of the agent's reason, once escaped.
-const slackCardWhyMaxLength = 1000;
+/// The most UTF-16 code units of the agent's reason, once escaped and with
+/// its places to wrap, one of which goes before each word: room for about
+/// 1,000 characters of the shortest words.
+const slackCardWhyMaxLength = 1500;
 
 /// The most blocks a card has: the most Slack takes in a message.
 const slackCardMostBlocks = 50;
