@@ -10,20 +10,25 @@ What Slack's relay and posting must agree on:
   `channel` (`slackChannelPin`), and `thread_ts` (`slackThreadPin`) outside
   a DM.
 - `SlackPostShape`: Slack's four post shapes, the data Nick signs off and
-  the flight director checks every post against: a thread's or a DM's,
-  with link previews off or on. Each allows at most
+  the flight director writes every post from: a thread's or a DM's,
+  with link previews off or on. Each has one place, for text, and allows at most
   `slackMaxMessagesPerPost` (10) messages of `slackMaxTextLength` (4,000)
   code units of escaped text, and reads Slack's answer by one rule.
-- `SlackApprovalCardShape`: the shapes of an approval card, in a thread or a
-  DM, also signed off as data, and `SlackCardButton`, what its Approve and
-  Refuse are called in a press. After each space and punctuation character of
-  the account and the action the shape puts an invisible zero-width space.
-  It keeps Slack from showing `<!date^…>`, `:emoji:` or `&lt;` as something
-  else. `ApprovalCardContent` puts its own invisible marks after Arabic and
-  Hebrew words, which keep them in the order they are in; a reader of either
-  will find that runs the wrong way for a sentence. Text copied off a card
-  holds all of these. A text's first line must start with a left-to-right
-  letter of its own.
+- `SlackApprovalCardShape`: the two shapes of an approval card, which the
+  flight director fills in, and `SlackCardButton`, what its Approve and
+  Refuse are called in a press. Headings are large and bold, a field's label
+  small and grey, and its value plain text, over several blocks when it is
+  long. After each space and punctuation character of a value is an invisible
+  zero-width space, which keeps Slack from showing `<!date^…>`, `:emoji:` or
+  `&lt;` as something else. `ApprovalCardContent` puts its own invisible marks
+  around Arabic and Hebrew words, which keep them in the order they are
+  stored, so a sentence in either runs the wrong way. Text copied off a card
+  holds all of these.
+- `SlackNoticeShape`: the two shapes of a notice that something was refused:
+  the flight director's sentence in small grey text, which no post can have.
+- `slackShapes`: every shape above, by a name that stays the same. A test
+  holds that none of them makes a place of a field in
+  `slackFieldsNeverAPlace`, the ones that route a message.
 - `slackSourceMessageId`: the id a message there has.
 
 It is part of

@@ -27,7 +27,7 @@ share one version of the vocabulary.
 | Package | Folder | Holds |
 |---|---|---|
 | `is_slack_relay` | `packages/relay` | The `slack-relay` program, the public entry point for Slack's deliveries: each one's signature and workspace checked, its bytes parsed, and `SlackEventTranslator` saying what it is. [Its README](packages/relay/README.md) says how to run it and set up the Slack app. |
-| `is_slack_posting` | `packages/posting` | `drawSlackPost`: a post drawn as the bodies of `chat.postMessage` requests, escaped so they ping no one, or refused when it would take more than 10 messages; and an approval card, as one. The flight director checks each body against `is_slack_vocabulary`'s `SlackPostShape`. |
+| `is_slack_posting` | `packages/posting` | `drawSlackPost`: the text of each message a post takes, escaped so it pings no one, or a refusal when it would take more than 10. The flight director writes the messages from `is_slack_vocabulary`'s `SlackPostShape`. |
 | `is_slack_vocabulary` | `packages/vocabulary` | What the other two must agree on: Slack's ids, how one becomes part of an intersyntactic address or id, how a Slack person is named, where a post goes, and the shapes, signed off as data, a post may take. |
 
 Credentials live with the flight director's drivers, not here.
@@ -39,6 +39,7 @@ dart pub get
 dart analyze --fatal-infos
 (cd packages/relay && dart test)
 (cd packages/posting && dart test)
+(cd packages/vocabulary && dart test)
 ```
 
 Each package is tagged `<package>-v<version>`, such as `is_slack_relay-v0.22.0`.

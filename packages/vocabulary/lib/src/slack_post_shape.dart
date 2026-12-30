@@ -1,6 +1,15 @@
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show PinName, PlatformName, PostEndpoint, PostShape;
+    show
+        ApprovalCardShape,
+        LiveTextShape,
+        NoticeShape,
+        OrdinaryPostShape,
+        PinName,
+        PlaceName,
+        PlatformName,
+        PostEndpoint,
+        PostShape;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show
         CreationReadingRule,
@@ -32,6 +41,10 @@ PostEndpoint slackPostEndpoint(SlackChannelId channel, {SlackTs? thread}) =>
       slackThreadPin: ?thread?.toString(),
     })!; // a Slack id is never empty and JSON carries it
 
+/// The one place in a post that `is_slack_posting` fills: `chat.postMessage`'s
+/// `text`, escaped.
+final slackTextPlace = PlaceName.parse('text')!;
+
 /// The driver that carries Slack's posts: it holds the bot token and sends
 /// each `chat.postMessage`. Signed off with each shape.
 const slackPostDriver = 'web-driver';
@@ -46,8 +59,9 @@ const slackMaxMessagesPerPost = 10;
 /// recommends staying under 4,000.
 const slackMaxTextLength = 4000;
 
-/// Each of Slack's post shapes: a thread's or a DM's, with link previews
-/// off or on. An agency signs the ones it allows, one for each set of pins;
+/// Each of Slack's ordinary post shapes: a thread's or a DM's, with link
+/// previews off or on. Its one place takes text, so a post can hold no block,
+/// image or button. An agency signs the ones it allows, one for each set of pins;
 /// the flight director picks the one whose pins are the conversation's.
 enum SlackPostShape {
   /// A reply in a thread, with `unfurl_links` and `unfurl_media` false.
@@ -79,36 +93,37 @@ enum SlackPostShape {
     'platform': slackPlatform.value,
     'driver': slackPostDriver,
     'webRequests': slackChatPostMessageJson,
-    'escapeTables': {
-      'slack': {'&': '&amp;', '<': '&lt;', '>': '&gt;'},
-    },
-    'templates': {
-      'message': {
+    'post': {
+      'body': {
         'object': {
           'channel': {'pinned': slackChannelPin.value},
           if (inThread) 'thread_ts': {'pinned': slackThreadPin.value},
           'text': {
-            'text': {
-              'escape': 'slack',
-              'maxLength': slackMaxTextLength,
-              'nonEmpty': true,
-              'source': 'post',
+            'place': {
+              'name': slackTextPlace.value,
+              'takes': 'text',
+              'mayBeLeftOut': false,
             },
           },
-          'unfurl_links': {'literal': linkPreviews},
-          'unfurl_media': {'literal': linkPreviews},
+          'unfurl_links': {'fixed': linkPreviews},
+          'unfurl_media': {'fixed': linkPreviews},
         },
       },
+      'maxRequestsPerPost': slackMaxMessagesPerPost,
     },
-    'body': 'message',
-    'maxRequestsPerPost': slackMaxMessagesPerPost,
   });
 
   /// This shape, read from [json] as the flight director reads it.
-  PostShape get shape => _shapes[index];
+  OrdinaryPostShape get shape => _shapes[index];
 
   static final _shapes = [
-    for (final s in values) PostShape.fromJson(JsonValue.parse(s.json)),
+    for (final s in values)
+      switch (PostShape.fromJson(JsonValue.parse(s.json))) {
+        final OrdinaryPostShape shape => shape,
+        ApprovalCardShape() ||
+        LiveTextShape() ||
+        NoticeShape() => throw StateError('$s is not an ordinary post'),
+      },
   ];
 
   /// The Slack shape [shape] is; null when it is none of them.

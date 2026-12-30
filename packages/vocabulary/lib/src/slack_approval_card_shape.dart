@@ -1,46 +1,54 @@
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show CardButton, PostShape;
+    show
+        ApprovalCardShape,
+        CardButton,
+        CardFields,
+        LiveTextShape,
+        NoticeShape,
+        OrdinaryPostShape,
+        PostShape;
 
 import 'slack_ids.dart' show SlackActionId;
+import 'slack_kept_apart.dart';
 import 'slack_post_shape.dart';
-
-/// What keeps a character apart from the next, unseen. It takes no part in
-/// the order words are shown in.
-///
-/// Slack may read `&lt;`, `<!date^...>`, `:emoji:`, `@here` or `~struck~` as
-/// something other than its characters. A character that isn't part of what
-/// one would start stops that. It is the shape's alone: a card's texts show
-/// one of their own as a mark.
-const _zeroWidthSpace = '\u200b';
-
-/// What starts each line after the first left to right, whatever it starts
-/// with. Within a line, `ApprovalCardContent` keeps words in order itself.
-const _leftToRightMark = '\u200e';
 
 /// The escape table for the agent's reason on a card: each punctuation
 /// character is kept apart from the next.
-const slackCardReasonTable = 'reason';
+const _reasonTable = 'reason';
 
-/// The escape table for a card's account and action, which must read exactly
-/// as written: each punctuation character and space is kept apart from the
-/// next, so no run of spaces shrinks to one; each line end is marked `↵`, so
-/// a value can't pass for a line of its own; and a `↵` in the text is shown
-/// by its code point, so it can't pass for a line end.
-///
-/// A text's first line must start with a left-to-right letter of its own.
-const slackCardExactTable = 'exact';
+/// The escape table for a field's value, which must read exactly as written:
+/// each punctuation character and space is kept apart from the next, so no
+/// run of spaces shrinks to one; each line end is marked `↵`, so it can't
+/// pass for the end of the value; and a `↵` in the text is shown by its code
+/// point, so it can't pass for a line end.
+const _exactTable = 'exact';
 
 /// The `block_id` of a card's buttons in a DM. In a thread it is the thread's
 /// `ts`: a press brings back its button's `block_id`, while Slack doesn't say
 /// a press names the thread its message is in.
 const slackCardBlockIdInDm = 'approval_card_in_dm';
 
-/// The most UTF-16 code units each text of a card holds, once escaped. Slack
-/// takes at most 3,000 characters in a section.
-const slackCardMaxLengths = (whatItDoes: 2000, change: 3000, why: 1000);
+/// The most UTF-16 code units of a value one block shows, once escaped: the
+/// most Slack takes in a section. A longer value goes over several blocks.
+const slackCardBlockMaxLength = 3000;
 
-/// The headings of a card, above the text each names.
+/// The most UTF-16 code units of the agent's reason, once escaped.
+const slackCardWhyMaxLength = 1000;
+
+/// The most blocks a card has: the most Slack takes in a message.
+const slackCardMostBlocks = 50;
+
+/// The most bytes of UTF-8 a card's JSON may be. Slack refuses a message
+/// whose blocks are too long together (`msg_blocks_too_long`) and doesn't say
+/// how long that is, so this is a guess on the short side.
+const slackCardMostBytes = 12000;
+
+/// After how many characters a run with no space gets a place to wrap: as
+/// many of the widest Latin letter as fit across a small phone.
+const slackCardWrapEvery = 16;
+
+/// The headings of a card, above what each names.
 const slackCardHeadings = (
   whatItDoes: 'What this does',
   change: 'Exactly what will be done',
@@ -77,13 +85,14 @@ enum SlackCardButton {
 }
 
 /// Each of Slack's approval card shapes: a card a person presses Approve or
-/// Refuse on, in one message in a thread or a DM. It shows the flight
-/// director's account of the action, the action exactly as it will be
-/// granted, then the agent's reason, each whole and under a fixed heading.
-/// The agent's words come last, in a quote, so they can't pass for the
-/// account above them.
+/// Refuse on, in one message in a thread or a DM. The flight director fills
+/// it in: its account of the action, the action exactly as it will be
+/// granted, then the agent's reason, each under a fixed heading. The agent's
+/// words come last, in a quote, so they can't pass for the account.
 ///
-/// The account and the action are `plain_text`, never `mrkdwn`, in sections
+/// Each kind of line has a look of its own, which no text can put on: a
+/// heading is a `header`, large and bold; a field's label is a `context`,
+/// small and grey; and its value is `plain_text`, never `mrkdwn`, in sections
 /// that always show in full.
 enum SlackApprovalCardShape {
   /// A reply in a thread.
@@ -102,142 +111,141 @@ enum SlackApprovalCardShape {
     'platform': slackPlatform.value,
     'driver': slackPostDriver,
     'webRequests': slackChatPostMessageJson,
-    'escapeTables': {
-      slackCardReasonTable: _keptApart,
-      slackCardExactTable: {
-        ..._keptApart,
-        // A browser shows a run of spaces as one.
-        ' ': ' $_zeroWidthSpace',
-        '\n': '↵\n$_leftToRightMark',
-        '↵': '⟨U+21B5⟩',
+    'approvalCard': {
+      'escapeTables': {
+        _reasonTable: slackKeptApart,
+        _exactTable: {
+          ...slackKeptApart,
+          // A browser shows a run of spaces as one.
+          ' ': ' \u200b',
+          '\n': '↵\n',
+          '↵': '⟨U+21B5⟩',
+        },
       },
-    },
-    'templates': {
-      'message': _object({
+      'mostBytes': slackCardMostBytes,
+      'body': _object({
         'channel': {'pinned': slackChannelPin.value},
         if (inThread) 'thread_ts': {'pinned': slackThreadPin.value},
-        'text': _literal(slackCardNotification),
-        'unfurl_links': _literal(false),
-        'unfurl_media': _literal(false),
-        'blocks': _inOrder([
-          'what_heading',
-          'what',
-          'change_heading',
-          'change',
-          'why_heading',
-          'why',
-          'buttons',
-        ]),
+        'text': _fixed(slackCardNotification),
+        'unfurl_links': _fixed(false),
+        'unfurl_media': _fixed(false),
+        'blocks': {
+          'listOfAtMost': {
+            'most': slackCardMostBlocks,
+            'items': [
+              _heading(slackCardHeadings.whatItDoes),
+              _eachField(CardFields.whatItDoes),
+              _heading(slackCardHeadings.change),
+              _eachField(CardFields.change),
+              _heading(slackCardHeadings.why),
+              _why,
+              _object({
+                'type': _fixed('actions'),
+                'block_id': inThread
+                    ? {'pinned': slackThreadPin.value}
+                    : _fixed(slackCardBlockIdInDm),
+                'elements': {
+                  'list': [
+                    for (final b in SlackCardButton.values)
+                      _object({
+                        'type': _fixed('button'),
+                        'action_id': _fixed('${b.actionId}'),
+                        'text': _fixed({
+                          'type': 'plain_text',
+                          'text': b.label,
+                          'emoji': false,
+                        }),
+                        'value': {'cardSecret': b.button.wire},
+                      }),
+                  ],
+                },
+              }),
+            ],
+          },
+        },
       }),
-      'what_heading': _heading(slackCardHeadings.whatItDoes),
-      'what': _wholeSection('whatItDoes', slackCardMaxLengths.whatItDoes),
-      'change_heading': _heading(slackCardHeadings.change),
-      'change': _wholeSection('change', slackCardMaxLengths.change),
-      'why_heading': _heading(slackCardHeadings.why),
-      'why': _object({
-        'type': _literal('rich_text'),
-        'elements': _inOrder(['why_quote']),
-      }),
-      'why_quote': _object({
-        'type': _literal('rich_text_quote'),
-        'elements': _inOrder(['why_run']),
-      }),
-      'why_run': _object({
-        'type': _literal('text'),
-        'text': _text('why', slackCardReasonTable, slackCardMaxLengths.why),
-      }),
-      'buttons': _object({
-        'type': _literal('actions'),
-        'block_id': inThread
-            ? {'pinned': slackThreadPin.value}
-            : _literal(slackCardBlockIdInDm),
-        'elements': _inOrder([
-          for (final b in SlackCardButton.values) 'button_${b.button.wire}',
-        ]),
-      }),
-      for (final b in SlackCardButton.values)
-        'button_${b.button.wire}': _object({
-          'type': _literal('button'),
-          'action_id': _literal('${b.actionId}'),
-          'text': _literal({
-            'type': 'plain_text',
-            'text': b.label,
-            'emoji': false,
-          }),
-          'value': {'cardSecret': b.button.wire},
-        }),
     },
-    'body': 'message',
-    // A press names one message.
-    'maxRequestsPerPost': 1,
   });
 
   /// This shape, read from [json] as the flight director reads it.
-  PostShape get shape => _shapes[index];
+  ApprovalCardShape get shape => _shapes[index];
 
   static final _shapes = [
-    for (final s in values) PostShape.fromJson(JsonValue.parse(s.json)),
+    for (final s in values)
+      switch (PostShape.fromJson(JsonValue.parse(s.json))) {
+        final ApprovalCardShape shape => shape,
+        LiveTextShape() ||
+        NoticeShape() ||
+        OrdinaryPostShape() => throw StateError('$s is not a card'),
+      },
   ];
-
-  /// The Slack card shape [shape] is; null when it is none of them.
-  static SlackApprovalCardShape? of(PostShape shape) {
-    for (final s in values) {
-      if (s.shape == shape) return s;
-    }
-    return null;
-  }
 }
 
-/// Each ASCII punctuation character, and the commonest others, followed by a
-/// [_zeroWidthSpace].
-final _keptApart = {
-  for (final c in [
-    for (var code = 0x21; code < 0x7f; code++)
-      if (!_letterOrDigit.hasMatch(String.fromCharCode(code)))
-        String.fromCharCode(code),
-    // Latin punctuation and symbols, and arrows; then the Arabic comma
-    // and percent sign.
-    ...'¡¢£¤¥¦§¨©«¬®¯°±´¶·¸»¿×÷‐‑‒–—―‘’‚“”„†‡•…‰‹›⁄€№™←↑→↓↔⇐⇒⇔−∞≈≠≤≥'.split(''),
-    '\u060c',
-    '\u066a',
-  ])
-    c: '$c$_zeroWidthSpace',
-};
-
-final _letterOrDigit = RegExp(r'[A-Za-z0-9]');
-
-Map<String, Object?> _literal(Object? value) => {'literal': value};
+Map<String, Object?> _fixed(Object? value) => {'fixed': value};
 
 Map<String, Object?> _object(Map<String, Object?> fields) => {'object': fields};
 
-/// A list of exactly these templates, one each, in this order.
-Map<String, Object?> _inOrder(List<String> templates) => {
-  'listInOrder': templates,
-};
-
-Map<String, Object?> _heading(String text) => _literal({
+Map<String, Object?> _heading(String text) => _fixed({
   'type': 'header',
   'text': {'type': 'plain_text', 'text': text, 'emoji': false},
 });
 
-/// A slot holding the approved text [source], whole, escaped by [table].
-Map<String, Object?> _text(String source, String table, int maxLength) => {
-  'text': {
-    'escape': table,
-    'maxLength': maxLength,
-    'nonEmpty': true,
-    'source': source,
+/// A `plain_text` object showing [text], a part.
+Map<String, Object?> _plainText(Map<String, Object?> text) => _object({
+  'type': _fixed('plain_text'),
+  'text': text,
+  'emoji': _fixed(false),
+});
+
+/// Each of [fields]: its label, then its whole value over as many sections as
+/// it takes. A long section may otherwise be folded behind "See more".
+Map<String, Object?> _eachField(CardFields fields) => {
+  'eachField': {
+    'of': fields.wire,
+    'show': [
+      _object({
+        'type': _fixed('context'),
+        'elements': {
+          'list': [
+            _plainText({'fieldLabel': <String, Object?>{}}),
+          ],
+        },
+      }),
+      {
+        'valueInBlocks': _object({
+          'type': _fixed('section'),
+          'text': _plainText({
+            'textBlock': _style(_exactTable, slackCardBlockMaxLength),
+          }),
+          'expand': _fixed(true),
+        }),
+      },
+    ],
   },
 };
 
-/// A `section` showing the approved text [source] exactly and in full: a
-/// longer one may otherwise be folded behind "See more".
-Map<String, Object?> _wholeSection(String source, int maxLength) => _object({
-  'type': _literal('section'),
-  'text': _object({
-    'type': _literal('plain_text'),
-    'text': _text(source, slackCardExactTable, maxLength),
-    'emoji': _literal(false),
-  }),
-  'expand': _literal(true),
+/// The agent's reason, in a quote of its own.
+final _why = _object({
+  'type': _fixed('rich_text'),
+  'elements': {
+    'list': [
+      _object({
+        'type': _fixed('rich_text_quote'),
+        'elements': {
+          'list': [
+            _object({
+              'type': _fixed('text'),
+              'text': {'why': _style(_reasonTable, slackCardWhyMaxLength)},
+            }),
+          ],
+        },
+      }),
+    ],
+  },
 });
+
+Map<String, Object?> _style(String table, int maxLength) => {
+  'escape': table,
+  'maxLength': maxLength,
+  'wrapEvery': slackCardWrapEvery,
+};
