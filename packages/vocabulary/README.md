@@ -10,10 +10,12 @@ What Slack's relay and posting must agree on:
   `channel` (`slackChannelPin`), and `thread_ts` (`slackThreadPin`) outside
   a DM.
 - `SlackPostShape`: Slack's four post shapes, the data Nick signs off and
-  the flight director writes every post from: a thread's or a DM's,
-  with link previews off or on. Each has one place, for text, and allows at most
-  `slackMaxMessagesPerPost` (10) messages of `slackMaxTextLength` (4,000)
-  code units of escaped text, and reads Slack's answer by one rule.
+  the flight director writes every post from: a thread's or a DM's, with
+  link previews off or on. Each has one place, for text, allows at most
+  `slackMaxMessagesPerPost` (10) messages, and reads Slack's answer by one
+  rule. The shape doesn't hold the text to a length or escape it:
+  `is_slack_posting` does both, and cuts at `slackMaxTextLength` (4,000 code
+  units).
 - `SlackApprovalCardShape`: the two shapes of an approval card, which the
   flight director fills in, and `SlackCardButton`, what its Approve and
   Refuse are called in a press. Headings are large and bold, a field's label
