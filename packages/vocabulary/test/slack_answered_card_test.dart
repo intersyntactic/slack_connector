@@ -200,9 +200,10 @@ void main() {
         written(card(fullOfBlocks, shape: shape, to: to)).objects('blocks'),
         hasLength(slackCardMostBlocks),
       );
-      // A name in the rules file is at most 64 characters. Its hyphens are
-      // shown as spaces, each followed by a place to wrap.
-      for (final name in ['n${'-' * 62}n', 'n${' ' * 62}n', 'n ' * 31 + 'nn']) {
+      // A name in the rules file is at most 64 characters: all letters, or
+      // letters and hyphens in turn, the most places to wrap, whether a card
+      // is given the hyphens or a space for each.
+      for (final name in ['a' * 64, '${'a-' * 31}aa', '${'a ' * 31}aa']) {
         expect(name, hasLength(64));
         for (final full in [fullOfText, fullOfBlocks]) {
           for (final result in [
