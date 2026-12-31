@@ -24,8 +24,9 @@ const slackCardBlockMaxLength = 3000;
 /// 1,000 characters of the shortest words.
 const slackCardWhyMaxLength = 1500;
 
-/// The most blocks a card has: the most Slack takes in a message.
-const slackCardMostBlocks = 50;
+/// The most blocks a card has: one fewer than Slack takes in a message, since
+/// two blocks take the place of its buttons once it is answered.
+const slackCardMostBlocks = 49;
 
 /// The most bytes of UTF-8 a card's JSON may be. Slack refuses a message
 /// whose blocks are too long together (`msg_blocks_too_long`) and doesn't say
@@ -41,6 +42,7 @@ const slackCardHeadings = (
   whatItDoes: 'What this does',
   change: 'Exactly what will be done',
   why: "The agent's reason, in its own words",
+  result: 'How this ended',
 );
 
 /// The tables a card's texts are escaped by, before and after it is answered.
@@ -59,11 +61,11 @@ final slackCardEscapeTables = {
 /// director's account, the action, and the agent's reason. A card says them
 /// the same way before and after it is answered.
 final slackCardWords = [
-  _heading(slackCardHeadings.whatItDoes),
+  slackCardHeading(slackCardHeadings.whatItDoes),
   _eachField(CardFields.whatItDoes),
-  _heading(slackCardHeadings.change),
+  slackCardHeading(slackCardHeadings.change),
   _eachField(CardFields.change),
-  _heading(slackCardHeadings.why),
+  slackCardHeading(slackCardHeadings.why),
   _why,
 ];
 
@@ -75,7 +77,8 @@ Map<String, Object?> slackObject(Map<String, Object?> fields) => {
   'object': fields,
 };
 
-Map<String, Object?> _heading(String text) => slackFixed({
+/// A heading of a card, large and bold.
+Map<String, Object?> slackCardHeading(String text) => slackFixed({
   'type': 'header',
   'text': {'type': 'plain_text', 'text': text, 'emoji': false},
 });

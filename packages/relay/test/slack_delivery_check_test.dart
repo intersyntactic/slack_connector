@@ -499,6 +499,47 @@ void main() {
         expect(written, isNot(contains(refuse.hex)));
       });
 
+      test('of a card that changed once answered reach nothing', () async {
+        final body = json({
+          'type': 'event_callback',
+          'team_id': team,
+          'authorizations': [
+            {'user_id': 'U0BOT'},
+          ],
+          'event': {
+            'type': 'message',
+            'subtype': 'message_changed',
+            'channel': 'C1',
+            'channel_type': 'channel',
+            'ts': '4.4',
+            'message': {
+              'type': 'message',
+              'user': 'U0BOT',
+              'bot_id': 'B1',
+              'ts': '2.2',
+              'thread_ts': '1.1',
+              'text': slackAnsweredCardNotification,
+            },
+            'previous_message': {
+              'type': 'message',
+              'user': 'U0BOT',
+              'bot_id': 'B1',
+              'ts': '2.2',
+              'thread_ts': '1.1',
+              'text': slackCardNotification,
+              'blocks': blocks,
+            },
+          },
+        });
+        expect(utf8.decode(body), contains(approve.hex), reason: 'the control');
+        final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
+        expect(status, 200);
+        expect(logbook.requests, isEmpty);
+        final written = everythingWritten();
+        expect(written, isNot(contains(approve.hex)));
+        expect(written, isNot(contains(refuse.hex)));
+      });
+
       test('when not well formed are refused 400, and never logged', () async {
         final value = 'C3' * 32;
         final body = press(value: value);

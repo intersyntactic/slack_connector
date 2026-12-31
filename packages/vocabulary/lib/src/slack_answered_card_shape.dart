@@ -25,22 +25,28 @@ import 'slack_post_shape.dart';
 /// places to wrap: room for a name of about 180 characters.
 const slackCardResultMaxLength = 400;
 
+/// The most blocks an answered card has: the most Slack takes in a message.
+const slackAnsweredCardMostBlocks = 50;
+
 /// The most bytes of UTF-8 an answered card's JSON may be: a card's own most,
 /// and room for the longest result, whose characters take 3 bytes at most for
 /// each code unit. So any card that fitted still fits once it is answered.
 const slackAnsweredCardMostBytes =
     slackCardMostBytes + 3 * slackCardResultMaxLength;
 
-/// What a notification shows for an answered card.
+/// What a notification shows for an answered card, and what a screen reader
+/// reads, which is not how it ended: a shape says that once, in the blocks.
+/// Never left out, since Slack doesn't say that it would then drop the card's
+/// own `slackCardNotification`.
 const slackAnsweredCardNotification = 'An approval was answered or timed out';
 
 /// Each of Slack's shapes for an approval card once it is answered or times
 /// out, which replaces the card for everyone. It says what the card said, in
 /// the same blocks, and how it ended where the buttons were.
 ///
-/// How it ended is in a `rich_text_preformatted` box. Nothing else on a card
-/// is, so the agent's reason, or any value, can say `Approved by` but never
-/// look like the result.
+/// How it ended is under a heading, in a `rich_text_preformatted` box. Nothing
+/// else on a card is in one, so the agent's reason, or any value, can say
+/// `Approved by` but never look like the result.
 ///
 /// The words keep their blocks and their places because Slack refuses to
 /// replace a rich text block with another kind (`block_mismatch`).
@@ -81,8 +87,12 @@ enum SlackAnsweredCardShape {
         'text': slackFixed(slackAnsweredCardNotification),
         'blocks': {
           'listOfAtMost': {
-            'most': slackCardMostBlocks,
-            'items': [...slackCardWords, _result],
+            'most': slackAnsweredCardMostBlocks,
+            'items': [
+              ...slackCardWords,
+              slackCardHeading(slackCardHeadings.result),
+              _result,
+            ],
           },
         },
       }),

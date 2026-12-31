@@ -91,6 +91,14 @@ void main() {
           'text': 'An approval was answered or timed out',
           'blocks': [
             for (final block in blocks.take(blocks.length - 1)) block.toJson(),
+            {
+              'type': 'header',
+              'text': {
+                'type': 'plain_text',
+                'text': 'How this ended',
+                'emoji': false,
+              },
+            },
             box('Timed \u200bout'),
           ],
         },

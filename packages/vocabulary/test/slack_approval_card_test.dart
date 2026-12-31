@@ -210,7 +210,8 @@ void main() {
       isA<WhyIsTooLong>(),
     );
     expect(write([field('To', 'Ada')], why: 'a ' * 500), isA<CardWritten>());
-    // Seven blocks are the card's own, and each field here takes two.
+    // Seven blocks are the account's and the card's own, and each field here
+    // takes two.
     List<CardField> fields(int n) => List.filled(n, field('To', 'Ada'));
     expect(written(write(fields(21))).objects('blocks'), hasLength(49));
     expect(tooLong(write(fields(22))).what, isA<TooManyBlocks>());
