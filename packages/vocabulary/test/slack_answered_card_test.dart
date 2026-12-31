@@ -51,8 +51,9 @@ void main() {
     CardResult result, {
     SlackApprovalCardShape shape = SlackApprovalCardShape.thread,
     PostEndpoint? to,
+    ServerAssignedMessageId? id,
   }) => shape.answered.shape.write(
-    posted: PostedMessage.answering(to ?? inThread, cardId),
+    posted: PostedMessage.answering(to ?? inThread, id ?? cardId),
     trajectory: trajectory,
     content: content,
     result: result,
@@ -174,6 +175,48 @@ void main() {
       isA<CardTooLong>(),
       reason: 'the control',
     );
+  });
+
+  test('a card filled to its limit has room for the longest id and name', () {
+    final longestId = ServerAssignedMessageId.parse('9' * 256)!;
+    for (final (shape, to) in [
+      (SlackApprovalCardShape.thread, inThread),
+      (SlackApprovalCardShape.directMessage, inDm),
+    ]) {
+      int bytes(ApprovalCardContent c) => utf8
+          .encode(jsonEncode(written(card(c, shape: shape, to: to)).toJson()))
+          .length;
+      ApprovalCardContent ofLetters(int n) => content([field('Text', 'x' * n)]);
+      var most = 1;
+      for (var step = 8192; step > 0; step ~/= 2) {
+        if (card(ofLetters(most + step), shape: shape, to: to) is CardWritten) {
+          most += step;
+        }
+      }
+      final fullOfText = ofLetters(most);
+      expect(bytes(fullOfText), greaterThan(slackCardMostBytes - 8));
+      final fullOfBlocks = content(List.filled(21, field('To', 'Ada')));
+      expect(
+        written(card(fullOfBlocks, shape: shape, to: to)).objects('blocks'),
+        hasLength(slackCardMostBlocks),
+      );
+      // A name in the rules file is at most 64 characters. Its hyphens are
+      // shown as spaces, each followed by a place to wrap.
+      for (final name in ['n${'-' * 62}n', 'n${' ' * 62}n', 'n ' * 31 + 'nn']) {
+        expect(name, hasLength(64));
+        for (final full in [fullOfText, fullOfBlocks]) {
+          for (final result in [
+            CardApproved(person(name)),
+            CardRefused(person(name)),
+          ]) {
+            final message = written(
+              answered(full, result, shape: shape, to: to, id: longestId),
+            );
+            expect(message.string('ts'), longestId.value);
+          }
+        }
+      }
+    }
   });
 
   group('granted', () {
