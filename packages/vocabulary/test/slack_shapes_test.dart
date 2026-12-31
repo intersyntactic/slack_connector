@@ -100,6 +100,7 @@ void main() {
     final exported = {
       for (final s in SlackPostShape.values) s.shape,
       for (final s in SlackApprovalCardShape.values) s.shape,
+      for (final s in SlackAnsweredCardShape.values) s.shape,
       for (final s in SlackNoticeShape.values) s.shape,
     };
     expect(slackShapes.values.toSet(), exported);

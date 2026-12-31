@@ -11,6 +11,10 @@ Each version is tagged `is_slack_vocabulary-vX.Y.Z`, annotated, on main.
   blocks. At most `slackCardMostBlocks` (50) blocks and `slackCardMostBytes`
   (12,000) bytes. The buttons' `block_id` names the card's thread, since a
   press brings it back.
+- **`SlackAnsweredCardShape`**: the shapes a card changes to once it is
+  answered or times out, sent to `chat.update`: the card's own blocks, and how
+  it ended in a box where the buttons were. `SlackApprovalCardShape.answered`
+  is the one for each card.
 - Requires is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
   ^0.15.0: a post is written from a post shape, data Nick signs off.
 - **Each shape names its driver, `slackPostDriver` (`web-driver`)**, the

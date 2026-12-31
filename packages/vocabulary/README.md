@@ -26,6 +26,11 @@ What Slack's relay and posting must agree on:
   around Arabic and Hebrew words, which keep them in the order they are
   stored, so a sentence in either runs the wrong way. Text copied off a card
   holds all of these.
+- `SlackAnsweredCardShape`: what a card changes to, for everyone, once it is
+  answered or times out (`SlackApprovalCardShape.answered`): the same blocks,
+  and in place of the buttons a box that says `Approved by`, `Refused by` or
+  `Timed out`. Nothing else on a card is in a box. It is sent to
+  `chat.update`, and has room for whatever fitted on the card.
 - `SlackNoticeShape`: the two shapes of a notice that something was refused:
   the flight director's sentence in small grey text, which no post can have.
 - `slackShapes`: every shape above, by a name that stays the same. A test

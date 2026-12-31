@@ -1,6 +1,7 @@
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostShape;
 
+import 'slack_answered_card_shape.dart';
 import 'slack_approval_card_shape.dart';
 import 'slack_notice_shape.dart';
 import 'slack_post_shape.dart';
@@ -16,24 +17,29 @@ final slackShapes = Map<String, PostShape>.unmodifiable({
       SlackPostShape.directMessageWithLinkPreviews.shape,
   'thread-approval-card': SlackApprovalCardShape.thread.shape,
   'direct-message-approval-card': SlackApprovalCardShape.directMessage.shape,
+  'thread-answered-card': SlackAnsweredCardShape.thread.shape,
+  'direct-message-answered-card': SlackAnsweredCardShape.directMessage.shape,
   'thread-notice': SlackNoticeShape.thread.shape,
   'direct-message-notice': SlackNoticeShape.directMessage.shape,
 });
 
-/// Every field of `chat.postMessage` that says where a message goes, who sees
-/// it or is notified, who it is from, what kind of message it is, or what
-/// Slack fetches for it, in lower case. A shape may fix or pin one, or leave
-/// it out, and never makes a place of it, or of anything inside it.
+/// Every field of `chat.postMessage` or `chat.update` that says where a
+/// message goes, which one changes, who sees it or is notified, who it is
+/// from, what kind of message it is, or what Slack fetches for it, in lower
+/// case. A shape may fix or pin one, or leave it out, and never makes a place
+/// of it, or of anything inside it.
 ///
-/// From https://docs.slack.dev/reference/methods/chat.postMessage: every
-/// argument it lists but `text`, `markdown_text` and `mrkdwn`, which are what
-/// a message says.
+/// From https://docs.slack.dev/reference/methods/chat.postMessage and
+/// https://docs.slack.dev/reference/methods/chat.update: every argument they
+/// list but `text`, `markdown_text` and `mrkdwn`, which are what a message
+/// says.
 const slackFieldsNeverAPlace = {
   'as_user',
   'attachments',
   'blocks',
   'channel',
   'current_draft_last_updated_ts',
+  'file_ids',
   'icon_emoji',
   'icon_url',
   'link_names',
@@ -42,8 +48,10 @@ const slackFieldsNeverAPlace = {
   'reply_broadcast',
   'thread_ts',
   'token',
+  'ts',
   'unfurl_app_links',
   'unfurl_links',
   'unfurl_media',
+  'unfurled_attachments',
   'username',
 };

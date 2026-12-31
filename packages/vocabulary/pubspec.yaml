@@ -17,5 +17,7 @@ dependencies:
   is_web_request_vocabulary: ^0.15.0
 
 dev_dependencies:
+  is_account_vocabulary: ^0.3.0
+  is_outcome_vocabulary: ^0.6.0
   lints: ^6.1.0
   test: ^1.25.0
