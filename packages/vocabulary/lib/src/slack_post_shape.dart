@@ -1,6 +1,7 @@
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AnsweredCardShape,
         ApprovalCardShape,
         LiveTextShape,
         NoticeShape,
@@ -120,6 +121,7 @@ enum SlackPostShape {
     for (final s in values)
       switch (PostShape.fromJson(JsonValue.parse(s.json))) {
         final OrdinaryPostShape shape => shape,
+        AnsweredCardShape() ||
         ApprovalCardShape() ||
         LiveTextShape() ||
         NoticeShape() => throw StateError('$s is not an ordinary post'),

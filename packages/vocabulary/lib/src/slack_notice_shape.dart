@@ -1,6 +1,7 @@
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
+        AnsweredCardShape,
         ApprovalCardShape,
         LiveTextShape,
         NoticeShape,
@@ -83,6 +84,7 @@ enum SlackNoticeShape {
     for (final s in values)
       switch (PostShape.fromJson(JsonValue.parse(s.json))) {
         final NoticeShape shape => shape,
+        AnsweredCardShape() ||
         ApprovalCardShape() ||
         LiveTextShape() ||
         OrdinaryPostShape() => throw StateError('$s is not a notice'),

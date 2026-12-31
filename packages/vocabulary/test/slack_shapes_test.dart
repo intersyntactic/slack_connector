@@ -10,8 +10,8 @@ import 'package:test/test.dart';
 List<PlaceName> placesNotAllowed(PostShape shape) => switch (shape) {
   OrdinaryPostShape(:final body) ||
   LiveTextShape(:final body) => _placesIn(body, isInside: false).toList(),
-  // Neither has a place, by type.
-  ApprovalCardShape() || NoticeShape() => const [],
+  // None of these has a place, by type.
+  AnsweredCardShape() || ApprovalCardShape() || NoticeShape() => const [],
 };
 
 Iterable<PlaceName> _placesIn(
@@ -35,7 +35,7 @@ Iterable<PlaceName> _placesIn(
         switch (entry) {
           case final MessagePart<InAPost> part:
             yield* _placesIn(part, isInside: isInside);
-          case EachField() || ValueInBlocks():
+          case EachField<ACardKind>() || ValueInBlocks():
             break; // a card's alone
         }
       }
@@ -44,7 +44,9 @@ Iterable<PlaceName> _placesIn(
         TrajectoryPart() ||
         SentencePart() ||
         WhetherTurnEndsPart() ||
-        WhyPart() ||
+        WhyPart<ACardKind>() ||
+        CardResultPart() ||
+        ChangedMessagePart() ||
         CardSecretPart() ||
         FieldLabelPart() ||
         FieldValuePart() ||
