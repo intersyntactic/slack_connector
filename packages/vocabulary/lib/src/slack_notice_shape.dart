@@ -20,9 +20,10 @@ const slackNoticeMaxLength = 3000;
 /// small and grey. No [SlackPostShape] has blocks, so no agent's post can
 /// look like one.
 ///
-/// It has no top-level `text`: Slack then makes the notification, and what a
-/// screen reader reads, from the block. It says nothing about starting again,
-/// since nobody can close a trajectory from Slack.
+/// It has no top-level `text`: Slack then tries to make one, which phone
+/// notifications show and screen readers read, from the kinds of block it
+/// supports. It doesn't say whether `context` is one. It says nothing about
+/// starting again, since nobody can close a trajectory from Slack.
 enum SlackNoticeShape {
   /// A reply in a thread.
   thread(inThread: true),
