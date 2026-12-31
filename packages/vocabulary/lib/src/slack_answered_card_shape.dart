@@ -34,10 +34,10 @@ const slackAnsweredCardMostBlocks = 50;
 const slackAnsweredCardMostBytes =
     slackCardMostBytes + 3 * slackCardResultMaxLength;
 
-/// What a notification shows for an answered card, and what a screen reader
-/// reads, which is not how it ended: a shape says that once, in the blocks.
-/// Never left out, since Slack doesn't say that it would then drop the card's
-/// own `slackCardNotification`.
+/// An answered card's top-level `text`, shown and read where
+/// `slackCardNotification` is. It doesn't say how the card ended: a shape says
+/// that once, in the blocks. Never left out, since Slack doesn't say that it
+/// would then drop `slackCardNotification`.
 const slackAnsweredCardNotification = 'An approval was answered or timed out';
 
 /// Each of Slack's shapes for an approval card once it is answered or times

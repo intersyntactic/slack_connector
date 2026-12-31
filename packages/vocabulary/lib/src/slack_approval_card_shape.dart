@@ -19,8 +19,9 @@ import 'slack_post_shape.dart';
 /// a press names the thread its message is in.
 const slackCardBlockIdInDm = 'approval_card_in_dm';
 
-/// What a notification shows for a card. Its texts are only in its blocks,
-/// where a person deciding reads them whole.
+/// A card's top-level `text`: what a notification on a phone shows, and what a
+/// screen reader reads instead of the blocks. A notification on a computer
+/// takes its text from the blocks first, so it may show some of the card.
 const slackCardNotification = 'An approval is waiting for you';
 
 /// A card's buttons, as Slack shows them and as a press names them.
