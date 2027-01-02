@@ -1,6 +1,7 @@
-/// The agent's posts to Slack: [SlackPostRequests] splits a granted post into
-/// the text of each `chat.postMessage` request, escaped so it pings no one,
-/// and gives the rule Slack's answers are read by.
+/// The agent's posts to Slack: [drawSlackPost] gives the text of each
+/// message a post takes, escaped so it pings no one, or refuses one it can't
+/// draw. It never says where a message goes. It sends nothing and holds no token.
+/// The `slack-post-drawing` program answers the flight director with it.
 library;
 
-export 'src/slack_post_requests.dart';
+export 'src/slack_post_drawing.dart';

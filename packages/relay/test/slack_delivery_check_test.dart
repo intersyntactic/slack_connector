@@ -4,11 +4,12 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EntryRead, MessageSaid, NothingToAdmit, RelayedDelivery, Translated;
+    show EntryRead, MessageSaid, RelayedEvent, RelayedTranslation;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
+import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 import 'package:test/test.dart';
 
 final secret = SlackSigningSecret.parse('correct horse battery staple')!;
@@ -16,11 +17,8 @@ const team = 'T123';
 final now = DateTime.utc(2026, 11, 24, 12);
 final ts = '${now.millisecondsSinceEpoch ~/ 1000}';
 
-SlackDeliveryCheck check({Set<String> workspaces = const {team}}) =>
-    SlackDeliveryCheck(
-      secret: secret,
-      workspaces: SlackWorkspaces.of(workspaces.map(workspaceId))!,
-    );
+SlackDeliveryCheck check() =>
+    SlackDeliveryCheck(secret: secret, workspace: workspaceId(team));
 
 Uint8List json(Map<String, Object?> payload) =>
     utf8.encode(jsonEncode(payload));
@@ -151,7 +149,7 @@ void main() {
   });
 
   group('body', () {
-    test('an event from an allowed workspace is recorded', () {
+    test('an event from the workspace is recorded', () {
       expect(verdict(mention()), isA<Record>());
     });
 
@@ -182,35 +180,9 @@ void main() {
       expect(c.checkBody(vouched, body), isA<Record>());
     });
 
-    test('a workspace not allowed is refused 403', () {
+    test('an event from any other workspace is refused 403', () {
       expect(
         verdict(mention(workspace: 'T999')),
-        refused(RefusalStatus.forbidden),
-      );
-    });
-
-    test('there is no empty allowlist to take any workspace', () {
-      expect(SlackWorkspaces.of(const []), isNull);
-      expect(SlackWorkspaces.parse(''), isNull);
-      expect(SlackWorkspaces.parse(' , ,'), isNull);
-    });
-
-    test('a list of workspaces parses, blanks and spaces aside', () {
-      final w = SlackWorkspaces.parse(' T1, ,T2 ')!;
-      expect(w.contains(workspaceId('T1')), isTrue);
-      expect(w.contains(workspaceId('T2')), isTrue);
-      expect(w.contains(workspaceId('T3')), isFalse);
-    });
-
-    test('changing the list after the check is built changes nothing', () {
-      final ids = {team};
-      final c = check(workspaces: ids);
-      ids
-        ..clear()
-        ..add('T999');
-      expect(verdict(mention(), using: c), isA<Record>());
-      expect(
-        verdict(mention(workspace: 'T999'), using: c),
         refused(RefusalStatus.forbidden),
       );
     });
@@ -228,7 +200,7 @@ void main() {
       );
     });
 
-    test('but not from a workspace not allowed', () {
+    test('but not from another workspace', () {
       expect(
         verdict(
           json({
@@ -275,7 +247,7 @@ void main() {
       );
     });
 
-    test('but not from a workspace not allowed', () {
+    test('but not from another workspace', () {
       expect(
         verdict(
           shortcut('T999'),
@@ -319,12 +291,22 @@ void main() {
   group('through a RelayServer', () {
     late _FakeLogbook logbook;
     late Uri url;
+    late Directory rawRoot;
+    late KeepsRawDeliveries raw;
 
     setUp(() async {
       logbook = await _FakeLogbook.start();
+      rawRoot = await Directory.systemTemp.createTemp('slack_relay_raw');
+      addTearDown(() => rawRoot.delete(recursive: true));
+      await Process.run('chmod', ['700', rawRoot.path]);
+      raw = switch (RawDeliveriesInDayFolders.open(rawRoot, log: (_) {})) {
+        Opened(:final store) => store,
+        RootRefused(:final reason) => fail(reason.why),
+      };
       final relay = slackRelayServer(
         check: check(),
         logbook: logbook.socket,
+        rawDeliveries: raw,
         log: (_) {},
       );
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -363,30 +345,25 @@ void main() {
     }
 
     /// The one entry the relay wrote, read back.
-    RelayedDelivery recorded() {
+    RelayedTranslation recorded() {
       final (kind, entry) = _FakeLogbook.parse(logbook.requests.single);
       expect(kind.name, 'slack-event');
-      return switch (RelayedDelivery.read(ObjectId.of(entry), kind, entry)) {
+      return switch (RelayedTranslation.read(ObjectId.of(entry), kind, entry)) {
         EntryRead(:final value) => value,
         final other => fail('the entry does not read back: $other'),
       };
     }
 
-    test('an app_mention is recorded as slack-event, bytes and all, with '
-        'nothing to admit', () async {
+    test('an app_mention with nothing to admit is answered and records '
+        'nothing', () async {
       final body = mention();
       final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
       expect(status, 200);
-      final entry = recorded();
-      expect(entry.event.bytes, body);
-      expect(
-        entry.translation.translations.items.single,
-        isA<NothingToAdmit>(),
-      );
+      expect(logbook.requests, isEmpty);
     });
 
     test('a message is recorded with what it says, a character no JSON can '
-        'hold replaced there and kept in the bytes', () async {
+        'hold replaced there, named by its bytes\' sha256', () async {
       final body = utf8.encode(
         '{"type":"event_callback","team_id":"$team",'
         '"authorizations":[{"user_id":"U0BOT"}],'
@@ -396,26 +373,38 @@ void main() {
       final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
       expect(status, 200);
       final entry = recorded();
-      expect(entry.event.bytes, body);
-      final said = entry.translation.translations.items.single as Translated;
-      expect((said.event as MessageSaid).node.text.text, 'a�b');
+      expect(
+        '${entry.relayedEventBytesSha256}',
+        '${RelayedEvent(source: slackEventSource, bytes: body).bytesSha256}',
+      );
+      expect((entry.event as MessageSaid).node.text.text, 'a�b');
+      final kept = [
+        for (final f in rawRoot.listSync(recursive: true))
+          if (f is File) f,
+      ];
+      expect(kept.single.path, endsWith('${entry.relayedEventBytesSha256}'));
+      expect(kept.single.readAsBytesSync(), body);
     });
 
-    test('url_verification answers its challenge once recorded', () async {
-      final body = json({'type': 'url_verification', 'challenge': 'xyz'});
-      final (status, response) = await post(
-        body,
-        signed(body, timestamp: _nowTs()),
-      );
-      expect(status, 200);
-      expect(jsonDecode(response), {'challenge': 'xyz'});
-      expect(logbook.requests, hasLength(1));
-    });
+    test(
+      'url_verification answers its challenge and records nothing',
+      () async {
+        final body = json({'type': 'url_verification', 'challenge': 'xyz'});
+        final (status, response) = await post(
+          body,
+          signed(body, timestamp: _nowTs()),
+        );
+        expect(status, 200);
+        expect(jsonDecode(response), {'challenge': 'xyz'});
+        expect(logbook.requests, isEmpty);
+      },
+    );
 
     test('each relay has its own write-rate bound', () async {
       final other = slackRelayServer(
         check: check(),
         logbook: logbook.socket,
+        rawDeliveries: raw,
         log: (_) {},
       );
       final otherServer = await HttpServer.bind(

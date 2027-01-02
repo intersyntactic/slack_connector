@@ -4,11 +4,18 @@
 /// - [SlackIdSegment]: a Slack id escaped into one segment of an
 ///   intersyntactic address or id.
 /// - [SlackActorId]: how a Slack person is named.
-/// - [slackPostEndpoint] and [slackSourceMessageId]: where a post to a Slack
-///   conversation goes, and the id a message there has.
+/// - [slackPostEndpoint] and [SlackPostShape]: where a post to a Slack
+///   conversation goes, and the shapes, signed off as data, it may take.
+/// - [SlackNoticeShape]: the shapes of a notice that something was refused.
+/// - [slackShapes]: every shape, by name, and [slackFieldsNeverAPlace], the
+///   fields none of them may leave to a connector.
+/// - [slackSourceMessageId]: the id a message in Slack has.
 library;
 
 export 'src/slack_actor_id.dart';
 export 'src/slack_id_segment.dart';
 export 'src/slack_ids.dart';
-export 'src/slack_post_endpoint.dart';
+export 'src/slack_notice_shape.dart';
+export 'src/slack_post_shape.dart' hide slackChatPostMessageJson;
+export 'src/slack_shapes.dart';
+export 'src/slack_source_message_id.dart';

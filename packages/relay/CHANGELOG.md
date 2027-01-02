@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.24.0
+
+- Requires is_conversation_vocabulary ^0.17.0, is_relayed_event_vocabulary
+  ^0.13.0 and is_slack_vocabulary ^0.3.0, for r5's post shapes. A
+  message's post endpoint is a `PostEndpoint` of platform `slack` pinning
+  `channel`, and `thread_ts` outside a DM.
+- On is_relayed_event_vocabulary 0.13.0, the relay records one
+  `slack-event` entry for each event it translated, and nothing for a
+  delivery with nothing to admit: no delivery head, no bytes, no time
+  received. `slackEventSource` is `RelayedEventSource.of(slackPlatform)`,
+  and the translator reads only the delivered bytes.
+- Requires is_relay ^0.25.0. **Breaking:** `slackRelayServer` takes
+  `rawDeliveries`, where each delivery's bytes are kept under their sha256
+  for a while, before the 200. The `slack_relay` program opens it from
+  `RAW_DELIVERIES_ROOT` with is_relay's `openFromEnvironment`, and exits 78
+  with its reason unless the folder is an absolute path, exists, is the
+  relay's user's at 0700, and holds only the relay's day folders.
+- **Breaking: one workspace.** `SlackWorkspaces` is gone, and
+  `SlackDeliveryCheck` takes `workspace`, one `SlackWorkspaceId`; a delivery
+  from any other is refused 403. `slack_relay` reads `SLACK_TEAM_ID` (was
+  `SLACK_TEAM_IDS`) and exits 78 unless it holds exactly one id. A post goes
+  out with one workspace's bot token and its endpoint names no workspace, so
+  a relay that took several could post one workspace's conversation with
+  another's token.
+- **Breaking:** no longer re-exports is_slack_vocabulary. Import
+  `package:is_slack_vocabulary/is_slack_vocabulary.dart` for the Slack ids.
+
 ## 0.23.0
 
 - Requires is_relay ^0.23.0, is_relayed_event_vocabulary ^0.12.0,

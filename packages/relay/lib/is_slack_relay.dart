@@ -1,10 +1,8 @@
 /// Slack's relay: the check an is_relay [RelayServer] runs on each delivery,
 /// the pure parse of a delivery's bytes, and [SlackEventTranslator], which
 /// says what each recorded delivery is. The Slack ids its events carry are
-/// is_slack_vocabulary's, exported here too.
+/// is_slack_vocabulary's; import that package for them.
 library;
-
-export 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 
 export 'src/slack_delivery.dart';
 export 'src/slack_delivery_check.dart';

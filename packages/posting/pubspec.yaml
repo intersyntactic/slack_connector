@@ -1,28 +1,31 @@
 name: is_slack_posting
 description: >
-  The agent's posts to Slack: each post split and escaped into the text of
-  chat.postMessage requests for the flight director to send, and the rule
-  its driver reads Slack's answers by.
-version: 0.2.0
+  The agent's posts to Slack: the text of each message a post takes, escaped
+  so it pings no one, or a refusal when it doesn't fit; and the program that
+  answers the flight director's requests with it.
+version: 0.3.0
 repository: https://github.com/intersyntactic/slack_connector
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 executables:
   slack-post-drawing: slack_post_drawing
 
 dependencies:
-  checked_json: ^0.7.6
-  is_conversation_vocabulary: ^0.14.0
-  is_node_vocabulary: ^0.1.0
-  is_slack_vocabulary: ^0.2.0
-  is_web_address_vocabulary: ^0.4.2
-  is_web_request_vocabulary: ^0.13.0
+  checked_json: ^0.7.7
+  is_conversation_vocabulary: ^0.17.0
+  is_flight_director_entries: ^0.6.0
+  is_node_vocabulary: ^0.1.1
+  is_post_drawing_loop: ^0.1.0
+  is_slack_vocabulary: ^0.3.0
 
 dev_dependencies:
-  is_outcome_vocabulary: ^0.5.0
-  is_account_vocabulary: ^0.2.0
+  is_logbook_client: ^0.17.0
+  is_logbook_service: ^0.18.0
+  is_outcome_vocabulary: ^0.6.0
+  is_account_vocabulary: ^0.3.0
+  is_web_request_vocabulary: ^0.15.0
   lints: ^6.1.0
   test: ^1.25.0

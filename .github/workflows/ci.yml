@@ -34,4 +34,6 @@ jobs:
       - run: dart test
         working-directory: packages/relay
       - run: dart test
+        working-directory: packages/vocabulary
+      - run: dart test
         working-directory: packages/posting
