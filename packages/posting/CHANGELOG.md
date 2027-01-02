@@ -14,9 +14,11 @@ Each version is tagged `is_slack_posting-vX.Y.Z`, annotated, on main.
   that would take more than 10. The reading rule moved into the shape.
 - The footer is a message of its own, and a `\r\n` or lone `\r` is sent as
   `\n`.
-- The `slack-post-drawing` program is gone; the drawing program that takes
-  allowed posts from the logbook comes with the flight director's entry
-  kinds for it.
+- **`slack-post-drawing` is now the program a service runs**: it answers the
+  flight director's Slack drawing requests in the logbook, with
+  is_post_drawing_loop. It takes no arguments and prints no requests.
+- Requires is_node_vocabulary ^0.1.1, is_post_drawing_loop ^0.1.0 and Dart
+  3.14.
 
 ## 0.2.0
 
