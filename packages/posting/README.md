@@ -30,6 +30,9 @@ It takes no arguments and logs to stderr, never a post's text.
 | 1 | The logbook went away, or an answer may or may not be in | Start it again |
 | 64 | It was given an argument | Fix the command |
 
+A drawing that takes over 5 seconds is stopped and answered as a refusal, so
+one post can't hold up the rest.
+
 A socket path that is absolute but wrong gives 1 at every start, so watch for
 a program that keeps restarting. The sender table needs:
 

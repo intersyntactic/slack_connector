@@ -15,8 +15,6 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show BuiltFile, TextRequestBody;
 import 'package:test/test.dart';
 
-import '../bin/slack_post_drawing.dart' as program;
-
 /// slack-post-drawing against the logbook service itself: that Slack's
 /// platform and drawing are the ones it runs, under the kinds and exit codes
 /// its service is set up for. is_post_drawing_loop tests the loop.
@@ -74,14 +72,28 @@ void main() {
     return stop;
   }
 
-  Future<int> draws(List<String> logged) => program.run(
-    const [],
-    environment: {
-      'LOGBOOK_READ_SOCKET': '${dir.path}/r.sock',
-      'LOGBOOK_WRITE_SOCKET': '${dir.path}/w.sock',
-    },
-    log: logged.add,
-  );
+  /// Runs the program as its service does, and gives its exit code. Each line
+  /// it says goes to [logged].
+  Future<int> draws(
+    List<String> logged, {
+    List<String> args = const [],
+    String? sockets,
+  }) async {
+    final process = await Process.start(
+      Platform.resolvedExecutable,
+      ['bin/slack_post_drawing.dart', ...args],
+      environment: {
+        'LOGBOOK_READ_SOCKET': sockets ?? '${dir.path}/r.sock',
+        'LOGBOOK_WRITE_SOCKET': sockets ?? '${dir.path}/w.sock',
+      },
+    );
+    addTearDown(process.kill);
+    await process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .forEach(logged.add);
+    return process.exitCode;
+  }
 
   final asked = DrawingRequest.of(
     proposal: fixtureEntryId('proposal'),
@@ -168,10 +180,15 @@ void main() {
 
   test('gives 64 for an argument, 78 without the sockets set, and 1 with no '
       'logbook there', () async {
-    Future<int> run(List<String> args) =>
-        program.run(args, environment: const {}, log: (_) {});
-    expect(await run(['answer-requests']), 64);
-    expect(await run(const []), 78);
-    expect(await draws([]), 1);
+    for (final (args, sockets, code) in [
+      (const ['answer-requests'], null, 64),
+      (const <String>[], '', 78),
+      (const <String>[], 'relative.sock', 78),
+      (const <String>[], null, 1),
+    ]) {
+      final logged = <String>[];
+      expect(await draws(logged, args: args, sockets: sockets), code);
+      expect(logged, isNotEmpty, reason: 'flushed before it exits');
+    }
   });
 }

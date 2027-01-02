@@ -16,12 +16,12 @@ executables:
 dependencies:
   checked_json: ^0.7.7
   is_conversation_vocabulary: ^0.17.0
+  is_flight_director_entries: ^0.6.0
   is_node_vocabulary: ^0.1.1
   is_post_drawing_loop: ^0.1.0
   is_slack_vocabulary: ^0.3.0
 
 dev_dependencies:
-  is_flight_director_entries: ^0.6.0
   is_logbook_client: ^0.17.0
   is_logbook_service: ^0.18.0
   is_outcome_vocabulary: ^0.6.0
