@@ -5,6 +5,7 @@ import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 import 'package:test/test.dart';
 
+import 'read_delivery.dart';
 import 'wire_matcher.dart';
 
 Uint8List json(Map<String, Object?> payload) =>
@@ -23,8 +24,7 @@ Uint8List eventCallback(
   'event': event,
 });
 
-SlackMessage? message(Uint8List bytes) =>
-    slackRecordedEvent(bytes) as SlackMessage?;
+SlackMessage? message(Uint8List bytes) => slackEventIn(bytes) as SlackMessage?;
 
 /// A signed-looking message whose event holds [open] and [close] 100,000
 /// times over, deep enough to overflow a recursive copy.
@@ -82,7 +82,7 @@ void main() {
       expect(m.channelType, isNull);
     });
 
-    test('a subtype not named here is unnamed, still in rawEvent', () {
+    test('a subtype not named here is unnamed', () {
       final m = message(
         eventCallback({
           'type': 'message',
@@ -92,7 +92,6 @@ void main() {
         }),
       )!;
       expect(m.subtype, SlackMessageSubtype.unnamed);
-      expect(m.rawEvent['subtype'], 'something_new');
     });
 
     test('a channel_type not named here is null', () {
@@ -130,7 +129,7 @@ void main() {
     });
 
     test('a reaction carries delivered for and enterprise', () {
-      final r = slackRecordedEvent(
+      final r = slackEventIn(
         eventCallback(
           {
             'type': 'reaction_added',
@@ -149,7 +148,7 @@ void main() {
 
   group('body shapes, sniffed', () {
     test('a form body is a slash command, enterprise and all', () {
-      final c = slackRecordedEvent(
+      final c = slackEventIn(
         utf8.encode(
           'team_id=T1&enterprise_id=E1&channel_id=C1&user_id=U1'
           '&command=%2Fmodel&text=opus',
@@ -171,7 +170,7 @@ void main() {
   });
 
   group('form bodies', () {
-    SlackCommand? command(String text) => slackRecordedEvent(
+    SlackCommand? command(String text) => slackEventIn(
       utf8.encode('team_id=T1&channel_id=C1&user_id=U1&command=%2Fmodel&$text'),
     ) as SlackCommand?;
 
@@ -262,7 +261,7 @@ void main() {
           readSlackDelivery(Uint8List.fromList(bytes)),
           isA<SlackMalformed>(),
         );
-        expect(slackRecordedEvent(Uint8List.fromList(bytes)), isNull);
+        expect(slackEventIn(Uint8List.fromList(bytes)), isNull);
       });
     }
   });
@@ -355,7 +354,7 @@ void main() {
     });
 
     test('reaction_removed is a SlackReactionRemoved', () {
-      final r = slackRecordedEvent(
+      final r = slackEventIn(
         eventCallback({
           'type': 'reaction_removed',
           'user': 'U1',
@@ -419,9 +418,9 @@ void main() {
     };
 
     SlackMessageEdited? edited(Map<String, Object?> event) =>
-        slackRecordedEvent(eventCallback(event)) as SlackMessageEdited?;
+        slackEventIn(eventCallback(event)) as SlackMessageEdited?;
     SlackMessageDeleted? deleted(Map<String, Object?> event) =>
-        slackRecordedEvent(eventCallback(event)) as SlackMessageDeleted?;
+        slackEventIn(eventCallback(event)) as SlackMessageDeleted?;
 
     test('an edit is read from the message it holds, not the outer event', () {
       final e = edited(
@@ -438,7 +437,6 @@ void main() {
       expect(e.editedBy, wire<SlackUserId>('U2'));
       expect(e.text, 'Hello, world!');
       expect(e.previousText, 'Helo');
-      expect(e.rawEvent['subtype'], 'message_changed');
     });
 
     test('an edit of a reply anchors on the reply\'s thread_ts', () {
@@ -501,7 +499,6 @@ void main() {
       expect(d.deletionTs, wire<SlackTs>('1358878755.000001'));
       expect(d.previousAuthor, isNull);
       expect(d.previousText, isNull);
-      expect(d.rawEvent['subtype'], 'message_deleted');
     });
 
     test('a delete with no previous_message does not know its thread', () {
@@ -545,7 +542,7 @@ void main() {
         readSlackDelivery(bytes),
         isA<SlackHandshake>().having((h) => h.challenge, 'challenge', 'xyz'),
       );
-      expect(slackRecordedEvent(bytes), isNull);
+      expect(slackEventIn(bytes), isNull);
     });
 
     test('an event type no SlackEvent covers is not covered', () {

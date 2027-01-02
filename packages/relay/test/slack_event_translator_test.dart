@@ -2,7 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show ConversationKind, PostEndpoint;
+    show
+        ApprovalCardSecret,
+        ApprovedVerdict,
+        ConversationKind,
+        HeldOffVerdict,
+        PostEndpoint;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
@@ -79,24 +84,42 @@ PostEndpoint? slackPostEndpointFrom(PostEndpoint to) =>
       null => null,
     };
 
-/// What the translator makes of [bytes], read by the relay's own parse
-/// unless [read] stands in for it.
-Translation translated(
-  List<int> bytes, {
-  SlackEventTranslator translator = const SlackEventTranslator(),
-}) => translator
-    .translate(
-      RelayedEvent(source: slackEventSource, bytes: Uint8List.fromList(bytes)),
-    )
-    .items
-    .single;
+/// What the translator makes of Slack's [bytes], as the relay records them.
+Translation translated(List<int> bytes) =>
+    switch (readSlackDelivery(Uint8List.fromList(bytes))) {
+      SlackDeliveredEvent(:final event) => translatedEvent(event),
+      SlackDeliveredInteraction(:final interaction) => translatedProjecting(
+        projectSlackInteraction(interaction),
+      ),
+      // The check records these two as nothing read.
+      SlackHandshake() || SlackNotCovered() => translatedProjecting(
+        const SlackProjected(SlackNothingRead()),
+      ),
+      SlackMalformed(:final reason) => fail('malformed: $reason'),
+    };
 
-Translation translatedEvent(relay.SlackEvent event) => translated(
-  const [],
-  translator: SlackEventTranslator(
-    read: (_) => relay.SlackDeliveredEvent(event),
-  ),
-);
+Translation translatedEvent(relay.SlackEvent event) =>
+    translatedProjecting(projectSlackEvent(event));
+
+Translation translatedProjecting(SlackProjecting projecting) =>
+    switch (projecting) {
+      SlackProjected(:final projection) => translatedRecorded(
+        utf8.encode(jsonEncode(projection.toJson())),
+      ),
+      SlackCardPressUnusable(:final reason) => fail('unusable: $reason'),
+    };
+
+/// What the translator makes of [recorded], the bytes a relay recorded.
+Translation translatedRecorded(List<int> recorded) =>
+    const SlackEventTranslator()
+        .translate(
+          RelayedEvent(
+            source: slackEventSource,
+            bytes: Uint8List.fromList(recorded),
+          ),
+        )
+        .items
+        .single;
 
 /// What [event] is translated as, a message said.
 MessageSaid message(relay.SlackEvent event) => switch (translatedEvent(event)) {
@@ -142,7 +165,9 @@ void main() {
   });
 
   test('bytes Slack never sends are unreadable, not nothing to admit', () {
-    expect(translated(utf8.encode('{')), isA<Unreadable>());
+    expect(translatedRecorded(utf8.encode('{')), isA<Unreadable>());
+    // One of Slack's own bodies, which a relay never records.
+    expect(translatedRecorded(messageBytes(const [])), isA<Unreadable>());
   });
 
   test('a handshake Slack sends is read, and nothing to admit', () {
@@ -171,11 +196,11 @@ void main() {
 
   test('Slack ids are escaped inside the ids this package writes', () {
     final m = message(
-      said(ts: '18|0:1', threadTs: 'a/b', user: 'U 0%\ud800', inChannel: 'Cé'),
+      said(ts: '18|0:1', threadTs: 'a/b', user: 'U 0%', inChannel: 'Cé'),
     );
     expect(m.addressInExternalSystem.value, 'slack:C%00e9/a%002fb');
     expect(m.containingAddress?.value, 'slack:C%00e9');
-    expect(m.node.author.value, 'slack:workspace/$team/user/U%00200%0025%d800');
+    expect(m.node.author.value, 'slack:workspace/$team/user/U%00200%0025');
     expect(m.node.source.value, 'C%00e9|18%007c0%003a1');
     expect(m.key.value, 'message:18%007c0%003a1');
     // The post goes to the ids themselves, unescaped.
@@ -374,5 +399,233 @@ void main() {
   test('in an Enterprise Grid org, people are named by the org', () {
     final m = message(said(ts: '1800000009.000100', enterprise: 'E0ORG'));
     expect(m.node.author.value, 'slack:enterprise/E0ORG/user/U0ADA');
+  });
+
+  group('a press on an approval card', () {
+    final approve = ApprovalCardSecret.parse('a1' * 32)!;
+    final refuse = ApprovalCardSecret.parse('b2' * 32)!;
+    const cardTs = '1800000009.000900';
+    const threadTs = '1800000001.000100';
+
+    /// Slack's payload for a press on [button] of a card in [inChannel] whose
+    /// buttons are the block [blockId]. The message names its thread only
+    /// when given [namedByMessage], since Slack doesn't say it does.
+    Uint8List press(
+      SlackCardButton button, {
+      String inChannel = channel,
+      String blockId = threadTs,
+      String? namedByMessage,
+      Object? value,
+      Map<String, Object?> also = const {},
+      Map<String, Object?> payloadAlso = const {},
+    }) {
+      Map<String, Object?> sent(SlackCardButton b) => {
+        'type': 'button',
+        'action_id': '${b.actionId}',
+        'block_id': blockId,
+        'value': b == SlackCardButton.approve ? approve.hex : refuse.hex,
+      };
+      final payload = {
+        'type': 'block_actions',
+        'team': {'id': team},
+        'user': {'id': 'U0ADA'},
+        'channel': {'id': inChannel},
+        'container': {
+          'type': 'message',
+          'message_ts': cardTs,
+          'channel_id': inChannel,
+        },
+        'message': {
+          'ts': cardTs,
+          'thread_ts': ?namedByMessage,
+          'user': ourBot,
+          'blocks': [
+            {
+              'type': 'actions',
+              'elements': [for (final b in SlackCardButton.values) sent(b)],
+            },
+          ],
+        },
+        'response_url': 'https://hooks.slack.com/actions/T1/2/3',
+        'trigger_id': '1.2.3',
+        ...payloadAlso,
+        'actions': [
+          {
+            ...sent(button),
+            'action_ts': '1800000010.001000',
+            'value': ?value,
+            ...also,
+          },
+        ],
+      };
+      return utf8.encode(
+        'payload=${Uri.encodeQueryComponent(jsonEncode(payload))}',
+      );
+    }
+
+    ShownMessageJudged judged(List<int> bytes) => switch (translated(bytes)) {
+      Translated(event: final ShownMessageJudged j) => j,
+      final other => fail('not a press: $other'),
+    };
+
+    test('names the card, who pressed, the button and its secret\'s hash', () {
+      for (final (button, secret, verdict) in [
+        (SlackCardButton.approve, approve, isA<ApprovedVerdict>()),
+        (SlackCardButton.refuse, refuse, isA<HeldOffVerdict>()),
+      ]) {
+        final j = judged(press(button));
+        expect('${j.to}', cardTs);
+        expect(j.from.value, 'slack:workspace/$team/user/U0ADA');
+        expect(j.addressedTo?.value, 'slack:workspace/$team/user/$ourBot');
+        expect(j.button, button.button);
+        expect(j.verdict, verdict);
+        expect(j.approvalCardSecretSha256, secret.sha256);
+        expect(j.key.value, 'press:$cardTs/1800000010.001000/U0ADA');
+      }
+    });
+
+    /// A message in [inChannel], of [type], in [thread] when there is one.
+    MessageSaid saidIn(String inChannel, String type, {String? thread}) =>
+        switch (translated(
+          utf8.encode(
+            jsonEncode({
+              'type': 'event_callback',
+              'team_id': team,
+              'authorizations': [
+                {'user_id': ourBot},
+              ],
+              'event': {
+                'type': 'message',
+                'channel': inChannel,
+                'channel_type': type,
+                'user': 'U0ADA',
+                'ts': '1800000002.000200',
+                'thread_ts': ?thread,
+                'text': 'hi',
+              },
+            }),
+          ),
+        )) {
+          Translated(event: final MessageSaid m) => m,
+          final other => fail('not a message: $other'),
+        };
+
+    test('names the address messages in its conversation name', () {
+      for (final (what, pressed, said) in [
+        (
+          'a thread',
+          press(SlackCardButton.approve),
+          saidIn(channel, 'channel', thread: threadTs),
+        ),
+        (
+          'a DM',
+          press(
+            SlackCardButton.approve,
+            inChannel: 'D0ADA',
+            blockId: slackCardBlockIdInDm,
+          ),
+          saidIn('D0ADA', 'im'),
+        ),
+        (
+          // Slack gives a message with replies its own ts as its thread.
+          'a DM where someone replied under the card',
+          press(
+            SlackCardButton.approve,
+            inChannel: 'D0ADA',
+            blockId: slackCardBlockIdInDm,
+            namedByMessage: cardTs,
+          ),
+          saidIn('D0ADA', 'im', thread: cardTs),
+        ),
+      ]) {
+        final j = judged(pressed);
+        expect(
+          j.addressInExternalSystem,
+          said.addressInExternalSystem,
+          reason: what,
+        );
+        expect(j.containingAddress, said.containingAddress, reason: what);
+        expect(j.postEndpoint, said.postEndpoint, reason: what);
+      }
+    });
+
+    test('is by the person their messages are by, in an Enterprise Grid', () {
+      // The org is where Slack's docs show it: under `authorizations`, or in
+      // `context_enterprise_id`, for an event, and in `enterprise` for a press.
+      Map<String, Object?> envelope(Map<String, Object?> org) => {
+        'type': 'event_callback',
+        'team_id': team,
+        'event': {
+          'type': 'message',
+          'channel': channel,
+          'channel_type': 'channel',
+          'user': 'U0ADA',
+          'ts': '1800000002.000200',
+          'text': 'hi',
+        },
+        ...org,
+      };
+      final pressed = judged(
+        press(
+          SlackCardButton.approve,
+          payloadAlso: {
+            'enterprise': {'id': 'E0ORG', 'name': 'Org'},
+          },
+        ),
+      );
+      expect(pressed.from.value, 'slack:enterprise/E0ORG/user/U0ADA');
+      for (final org in [
+        {
+          'authorizations': [
+            {'enterprise_id': 'E0ORG', 'team_id': team, 'user_id': ourBot},
+          ],
+        },
+        {'context_enterprise_id': 'E0ORG'},
+        {
+          'context_enterprise_id': 'E0ORG',
+          'authorizations': [
+            {'enterprise_id': 'E0AWAY', 'team_id': team, 'user_id': ourBot},
+          ],
+        },
+      ]) {
+        final said = translated(utf8.encode(jsonEncode(envelope(org))));
+        expect(
+          ((said as Translated).event as MessageSaid).node.author,
+          pressed.from,
+        );
+      }
+    });
+
+    test('is one event however often it is delivered', () {
+      Translations of(List<int> bytes) => Translations.one(translated(bytes));
+      final bytes = press(SlackCardButton.approve);
+      expect(compareEventIdentities(of(bytes), of(bytes)), isEmpty);
+    });
+
+    test('with no well-formed secret, or naming no thread, is unusable', () {
+      SlackProjecting projecting(List<int> bytes) =>
+          switch (readSlackDelivery(Uint8List.fromList(bytes))) {
+            SlackDeliveredInteraction(:final interaction) =>
+              projectSlackInteraction(interaction),
+            final other => fail('not an interaction: $other'),
+          };
+      for (final bytes in [
+        press(SlackCardButton.approve, value: 'yes'),
+        press(SlackCardButton.approve, value: 'A1' * 32),
+        press(SlackCardButton.approve, also: {'type': 'datepicker'}),
+        press(SlackCardButton.approve, also: {'action_ts': ''}),
+        // A block_id Slack made up: the press names no thread.
+        press(SlackCardButton.approve, blockId: 'Vu3x'),
+      ]) {
+        expect(projecting(bytes), isA<SlackCardPressUnusable>());
+      }
+    });
+
+    test('on any other button is nothing to admit', () {
+      expect(
+        translated(press(SlackCardButton.approve, also: {'action_id': 'x'})),
+        isA<NothingToAdmit>(),
+      );
+    });
   });
 }

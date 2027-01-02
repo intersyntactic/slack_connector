@@ -5,6 +5,7 @@ import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 import 'package:test/test.dart';
 
+import 'read_delivery.dart';
 import 'wire_matcher.dart';
 
 /// An interaction as Slack posts it: a form whose one field holds the JSON.
@@ -64,7 +65,7 @@ Map<String, Object?> picked(String value) => {
 };
 
 T read<T extends SlackInteraction>(Map<String, Object?> payload) =>
-    slackRecordedInteraction(interaction(payload))! as T;
+    slackInteractionIn(interaction(payload))! as T;
 
 void main() {
   group('message shortcuts', () {
@@ -215,7 +216,7 @@ void main() {
     });
 
     test('it is no SlackEvent', () {
-      expect(slackRecordedEvent(interaction(messageAction())), isNull);
+      expect(slackEventIn(interaction(messageAction())), isNull);
     });
   });
 
@@ -287,7 +288,11 @@ void main() {
       );
       expect(
         b.actions.first,
-        isA<SlackButtonClicked>().having((a) => a.value, 'value', 'yes'),
+        isA<SlackButtonClicked>().having(
+          (a) => a.cardSecretSha256,
+          'cardSecretSha256',
+          isNull,
+        ),
       );
       expect(
         b.actions.last,
@@ -425,10 +430,7 @@ void main() {
           },
         ]),
       );
-      expect(
-        b.actions.single,
-        isA<SlackButtonClicked>().having((c) => c.value, 'value', 'yes'),
-      );
+      expect(b.actions.single, isA<SlackButtonClicked>());
     }
   });
 
@@ -632,7 +634,7 @@ void main() {
 
     test('an interaction is never read as an event, nor an event as one', () {
       expect(
-        slackRecordedInteraction(
+        slackInteractionIn(
           utf8.encode(
             jsonEncode({
               'type': 'event_callback',

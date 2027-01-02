@@ -5,6 +5,7 @@ import 'package:is_slack_relay/is_slack_relay.dart';
 import 'package:is_slack_vocabulary/is_slack_vocabulary.dart';
 import 'package:test/test.dart';
 
+import 'read_delivery.dart';
 import 'wire_matcher.dart';
 
 Uint8List message(Map<String, Object?> fields) => utf8.encode(
@@ -106,7 +107,7 @@ void main() {
     test('with ids in a form never seen before is recorded as sent', () {
       // A guessed format would refuse these, and enough refusals turn
       // Slack's event subscription off for every workspace.
-      final m = slackRecordedEvent(
+      final m = slackEventIn(
         utf8.encode(
           jsonEncode({
             'type': 'event_callback',
@@ -152,7 +153,7 @@ void main() {
     });
 
     test('with an optional id sent as JSON null reads it as absent', () {
-      final m = slackRecordedEvent(message({'thread_ts': null, 'user': null}));
+      final m = slackEventIn(message({'thread_ts': null, 'user': null}));
       expect(
         m,
         isA<SlackMessage>()
@@ -162,7 +163,7 @@ void main() {
     });
 
     test('with an empty optional id reads it as absent', () {
-      final m = slackRecordedEvent(message({'thread_ts': '', 'user': ''}));
+      final m = slackEventIn(message({'thread_ts': '', 'user': ''}));
       expect(
         m,
         isA<SlackMessage>()

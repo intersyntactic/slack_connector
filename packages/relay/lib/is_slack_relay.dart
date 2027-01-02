@@ -9,4 +9,5 @@ export 'src/slack_delivery_check.dart';
 export 'src/slack_event.dart';
 export 'src/slack_event_translator.dart';
 export 'src/slack_interaction.dart';
+export 'src/slack_projection.dart';
 export 'src/slack_response_url.dart';

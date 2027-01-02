@@ -89,8 +89,7 @@ enum SlackChannelType {
 }
 
 /// A message's `subtype`, the kinds Slack documents. A subtype Slack sends
-/// that isn't named here is [unnamed]; its wire name is still in
-/// [SlackMessage.rawEvent]. Not `message_changed` or `message_deleted`,
+/// that isn't named here is [unnamed]. Not `message_changed` or `message_deleted`,
 /// which are [SlackMessageEdited] and [SlackMessageDeleted].
 enum SlackMessageSubtype {
   botMessage('bot_message'),
@@ -154,7 +153,6 @@ final class SlackMessage extends SlackEvent {
     this.eventTs,
     this.subtype,
     this.rawThreadTs,
-    this.rawEvent = const {},
   });
 
   /// The conversation anchor: `thread_ts` when already in a thread, the
@@ -184,9 +182,6 @@ final class SlackMessage extends SlackEvent {
   /// `event.thread_ts` exactly as Slack sent it, before being folded into
   /// [threadTs]. Null when the message was top-level.
   final SlackTs? rawThreadTs;
-
-  /// The full inner event, for a subtype no typed field here covers.
-  final Map<String, Object?> rawEvent;
 }
 
 /// A `message_changed`: a message edited. Slack nests the message as it now
@@ -208,7 +203,6 @@ final class SlackMessageEdited extends SlackEvent {
     this.channelType,
     this.text,
     this.previousText,
-    this.rawEvent = const {},
   });
 
   /// The conversation anchor, by [SlackMessage.threadTs]'s rule: the edited
@@ -243,9 +237,6 @@ final class SlackMessageEdited extends SlackEvent {
 
   /// The text before, from `previous_message`, when Slack sends it.
   final String? previousText;
-
-  /// The full inner event, `message` and `previous_message` included.
-  final Map<String, Object?> rawEvent;
 }
 
 /// A `message_deleted`: a message gone. Slack names no one who deleted it.
@@ -261,7 +252,6 @@ final class SlackMessageDeleted extends SlackEvent {
     this.previousAuthor,
     this.previousText,
     this.channelType,
-    this.rawEvent = const {},
   });
 
   /// The `ts` of the message deleted.
@@ -284,9 +274,6 @@ final class SlackMessageDeleted extends SlackEvent {
   final String? previousText;
 
   final SlackChannelType? channelType;
-
-  /// The full inner event, `previous_message` included.
-  final Map<String, Object?> rawEvent;
 }
 
 /// A `reaction_added` on a message.
@@ -300,7 +287,6 @@ final class SlackReactionAdded extends SlackEvent {
     required this.reaction,
     required this.targetTs,
     required this.eventTs,
-    this.rawEvent = const {},
   });
 
   final SlackUserId user;
@@ -312,7 +298,6 @@ final class SlackReactionAdded extends SlackEvent {
   final SlackTs targetTs;
 
   final SlackTs eventTs;
-  final Map<String, Object?> rawEvent;
 }
 
 /// A `reaction_removed` on a message.
@@ -326,14 +311,12 @@ final class SlackReactionRemoved extends SlackEvent {
     required this.reaction,
     required this.targetTs,
     required this.eventTs,
-    this.rawEvent = const {},
   });
 
   final SlackUserId user;
   final SlackReactionName reaction;
   final SlackTs targetTs;
   final SlackTs eventTs;
-  final Map<String, Object?> rawEvent;
 }
 
 /// A slash command Slack was configured to send.

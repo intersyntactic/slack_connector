@@ -4,8 +4,10 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EntryRead, MessageSaid, RelayedEvent, RelayedTranslation;
+    show EntryRead, MessageSaid, RelayedTranslation, ShownMessageJudged;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecret;
 import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart' show Kind;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_slack_relay/is_slack_relay.dart';
@@ -56,7 +58,7 @@ HeaderCheck<SlackSignedHeaders> headers(Map<String, String> h) =>
     check().checkHeaders(DeliveryHeaders(h), now);
 
 /// The verdict on [body] signed as Slack signs it, through both checks.
-BodyVerdict verdict(
+ProjectedVerdict verdict(
   Uint8List body, {
   SlackDeliveryCheck? using,
   String contentType = 'application/json',
@@ -144,13 +146,13 @@ void main() {
       final form = utf8.encode(
         'team_id=$team&channel_id=C1&user_id=U1&command=%2Fmodel&text=x',
       );
-      expect(verdict(form, contentType: 'text/plain'), isA<Record>());
+      expect(verdict(form, contentType: 'text/plain'), isA<RecordProjection>());
     });
   });
 
   group('body', () {
     test('an event from the workspace is recorded', () {
-      expect(verdict(mention()), isA<Record>());
+      expect(verdict(mention()), isA<RecordProjection>());
     });
 
     test('a signature over other bytes is refused 401', () {
@@ -177,7 +179,7 @@ void main() {
         DeliveryHeaders(h),
         now,
       ) as HeadersVouch<SlackSignedHeaders>).vouched;
-      expect(c.checkBody(vouched, body), isA<Record>());
+      expect(c.checkBody(vouched, body), isA<RecordProjection>());
     });
 
     test('an event from any other workspace is refused 403', () {
@@ -196,7 +198,7 @@ void main() {
             'event': {'type': 'channel_created'},
           }),
         ),
-        isA<Record>(),
+        isA<RecordProjection>(),
       );
     });
 
@@ -221,7 +223,7 @@ void main() {
           ),
           contentType: 'application/x-www-form-urlencoded',
         ),
-        isA<Record>(),
+        isA<RecordProjection>(),
       );
     });
 
@@ -243,7 +245,7 @@ void main() {
           shortcut(team),
           contentType: 'application/x-www-form-urlencoded',
         ),
-        isA<Record>().having((r) => r.response, 'response', isNull),
+        isA<RecordProjection>().having((r) => r.response, 'response', isNull),
       );
     });
 
@@ -265,7 +267,7 @@ void main() {
       final v = verdict(json({'type': 'url_verification', 'challenge': 'xyz'}));
       expect(
         v,
-        isA<Record>().having(
+        isA<RecordProjection>().having(
           (r) => r.response,
           'response',
           JsonObject.of({'challenge': 'xyz'}),
@@ -293,9 +295,11 @@ void main() {
     late Uri url;
     late Directory rawRoot;
     late KeepsRawDeliveries raw;
+    late List<String> logged;
 
     setUp(() async {
       logbook = await _FakeLogbook.start();
+      logged = [];
       rawRoot = await Directory.systemTemp.createTemp('slack_relay_raw');
       addTearDown(() => rawRoot.delete(recursive: true));
       await Process.run('chmod', ['700', rawRoot.path]);
@@ -307,7 +311,7 @@ void main() {
         check: check(),
         logbook: logbook.socket,
         rawDeliveries: raw,
-        log: (_) {},
+        log: logged.add,
       );
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
@@ -373,17 +377,21 @@ void main() {
       final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
       expect(status, 200);
       final entry = recorded();
-      expect(
-        '${entry.relayedEventBytesSha256}',
-        '${RelayedEvent(source: slackEventSource, bytes: body).bytesSha256}',
-      );
       expect((entry.event as MessageSaid).node.text.text, 'a�b');
       final kept = [
         for (final f in rawRoot.listSync(recursive: true))
           if (f is File) f,
       ];
       expect(kept.single.path, endsWith('${entry.relayedEventBytesSha256}'));
-      expect(kept.single.readAsBytesSync(), body);
+      // What is kept is what the translator read, so it can be checked again.
+      expect(
+        SlackProjection.decode(kept.single.readAsBytesSync()),
+        isA<SlackProjectedMessage>().having(
+          (p) => p.message.text,
+          'text',
+          'a\ufffdb',
+        ),
+      );
     });
 
     test(
@@ -399,6 +407,150 @@ void main() {
         expect(logbook.requests, isEmpty);
       },
     );
+
+    group('an approval card\'s secrets', () {
+      final approve = ApprovalCardSecret.parse('a1' * 32)!;
+      final refuse = ApprovalCardSecret.parse('b2' * 32)!;
+      Map<String, Object?> button(SlackCardButton b, ApprovalCardSecret s) => {
+        'type': 'button',
+        'action_id': '${b.actionId}',
+        'block_id': '1.1',
+        'value': s.hex,
+      };
+      final blocks = [
+        {
+          'type': 'actions',
+          'elements': [
+            button(SlackCardButton.approve, approve),
+            button(SlackCardButton.refuse, refuse),
+          ],
+        },
+      ];
+      Uint8List press({String? value}) => utf8.encode(
+        'payload=${Uri.encodeQueryComponent(jsonEncode({
+          'type': 'block_actions',
+          'team': {'id': team},
+          'user': {'id': 'U1'},
+          'channel': {'id': 'C1'},
+          'container': {'type': 'message', 'message_ts': '2.2'},
+          'message': {'ts': '2.2', 'blocks': blocks},
+          'response_url': 'https://hooks.slack.com/actions/T1/2/3',
+          'actions': [
+            {...button(SlackCardButton.refuse, refuse), 'action_ts': '3.3', 'value': ?value},
+          ],
+        }))}',
+      );
+
+      List<File> kept() => [
+        for (final f in rawRoot.listSync(recursive: true))
+          if (f is File) f,
+      ];
+
+      /// Everything the relay wrote or logged, as text.
+      String everythingWritten() => [
+        for (final r in logbook.requests) utf8.decode(r, allowMalformed: true),
+        for (final f in kept()) f.readAsStringSync(),
+        ...logged,
+      ].join('\n');
+
+      test('of a press reach the logbook only as a hash', () async {
+        final body = press();
+        final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
+        expect(status, 200);
+        final judged = recorded().event as ShownMessageJudged;
+        expect(judged.approvalCardSecretSha256, refuse.sha256);
+        final written = everythingWritten();
+        // The controls: a value written to either place would be found.
+        expect(
+          utf8.decode(logbook.requests.single, allowMalformed: true),
+          contains(refuse.sha256.hex),
+        );
+        expect(kept().single.readAsStringSync(), contains(refuse.sha256.hex));
+        expect(written, isNot(contains(refuse.hex)));
+        expect(written, isNot(contains(approve.hex)));
+        expect(written, isNot(contains('hooks.slack.com')));
+      });
+
+      test('of the bot\'s own card, sent back as a message, reach '
+          'nothing', () async {
+        final body = json({
+          'type': 'event_callback',
+          'team_id': team,
+          'authorizations': [
+            {'user_id': 'U0BOT'},
+          ],
+          'event': {
+            'type': 'message',
+            'channel': 'C1',
+            'channel_type': 'channel',
+            'user': 'U0BOT',
+            'bot_id': 'B1',
+            'ts': '2.2',
+            'thread_ts': '1.1',
+            'text': slackCardNotification,
+            'blocks': blocks,
+          },
+        });
+        final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
+        expect(status, 200);
+        final written = everythingWritten();
+        expect(written, contains(slackCardNotification), reason: 'the control');
+        expect(written, isNot(contains(approve.hex)));
+        expect(written, isNot(contains(refuse.hex)));
+      });
+
+      test('of a card that changed once answered reach nothing', () async {
+        final body = json({
+          'type': 'event_callback',
+          'team_id': team,
+          'authorizations': [
+            {'user_id': 'U0BOT'},
+          ],
+          'event': {
+            'type': 'message',
+            'subtype': 'message_changed',
+            'channel': 'C1',
+            'channel_type': 'channel',
+            'ts': '4.4',
+            'message': {
+              'type': 'message',
+              'user': 'U0BOT',
+              'bot_id': 'B1',
+              'ts': '2.2',
+              'thread_ts': '1.1',
+              'text': slackAnsweredCardNotification,
+            },
+            'previous_message': {
+              'type': 'message',
+              'user': 'U0BOT',
+              'bot_id': 'B1',
+              'ts': '2.2',
+              'thread_ts': '1.1',
+              'text': slackCardNotification,
+              'blocks': blocks,
+            },
+          },
+        });
+        expect(utf8.decode(body), contains(approve.hex), reason: 'the control');
+        final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
+        expect(status, 200);
+        expect(logbook.requests, isEmpty);
+        final written = everythingWritten();
+        expect(written, isNot(contains(approve.hex)));
+        expect(written, isNot(contains(refuse.hex)));
+      });
+
+      test('when not well formed are refused 400, and never logged', () async {
+        final value = 'C3' * 32;
+        final body = press(value: value);
+        final (status, _) = await post(body, signed(body, timestamp: _nowTs()));
+        expect(status, 400);
+        expect(logbook.requests, isEmpty);
+        final written = everythingWritten();
+        expect(written, contains('no well-formed secret'));
+        expect(written, isNot(contains(value)));
+      });
+    });
 
     test('each relay has its own write-rate bound', () async {
       final other = slackRelayServer(

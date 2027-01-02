@@ -99,6 +99,8 @@ void main() {
   test('every shape has its own name, and survives the logbook\'s JSON', () {
     final exported = {
       for (final s in SlackPostShape.values) s.shape,
+      for (final s in SlackApprovalCardShape.values) s.shape,
+      for (final s in SlackAnsweredCardShape.values) s.shape,
       for (final s in SlackNoticeShape.values) s.shape,
     };
     expect(slackShapes.values.toSet(), exported);
