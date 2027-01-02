@@ -167,6 +167,8 @@ void main() {
     );
     await stop();
     expect(await code.timeout(const Duration(seconds: 20)), 1);
+    // A deploy waits for this line.
+    expect(logged, contains(startsWith('slack-post-drawing: caught up: ')));
     expect(logged.join('\n'), isNot(contains('hello')));
   });
 
